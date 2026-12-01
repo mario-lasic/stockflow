@@ -14,7 +14,7 @@ final class ProfileValidationRules
      *
      * @return array<string, array<int, Unique|ValidationRule|array<mixed>|string>>
      */
-    public static function profileRules(?int $userId = null): array
+    public static function profileRules( ?int $userId = null ): array
     {
         return [
             'name' => self::nameRules(),
