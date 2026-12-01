@@ -7,18 +7,18 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
-trait ProfileValidationRules
+final class ProfileValidationRules
 {
     /**
      * Get the validation rules used to validate user profiles.
      *
      * @return array<string, array<int, Unique|ValidationRule|array<mixed>|string>>
      */
-    protected function profileRules(?int $userId = null): array
+    public static function profileRules(?int $userId = null): array
     {
         return [
-            'name' => $this->nameRules(),
-            'email' => $this->emailRules($userId),
+            'name' => self::nameRules(),
+            'email' => self::emailRules($userId),
         ];
     }
 
@@ -27,7 +27,7 @@ trait ProfileValidationRules
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */
-    protected function nameRules(): array
+    private static function nameRules(): array
     {
         return ['required', 'string', 'max:255'];
     }
@@ -37,7 +37,7 @@ trait ProfileValidationRules
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */
-    protected function emailRules(?int $userId = null): array
+    private static function emailRules(?int $userId = null): array
     {
         return [
             'required',
