@@ -22,6 +22,15 @@ class DashboardTest extends TestCase
         $this->actingAs($user);
 
         $response = $this->get(route('dashboard'));
-        $response->assertOk();
+        $response->assertOk()->assertSeeText('Welcome to StockFlow');
+    }
+
+    public function test_unverified_user_is_redirected_to_email_verification(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $this->actingAs($user);
+
+        $response = $this->get(route('dashboard'));
+        $response->assertRedirect(route('verification.notice'));
     }
 }

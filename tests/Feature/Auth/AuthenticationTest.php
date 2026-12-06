@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Actions\Auth\BootstrapAdministrator;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -56,5 +57,31 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('home'));
 
         $this->assertGuest();
+    }
+
+    public function test_bootstrapped_administrator_can_login_access_dashboard_and_logout(): void
+    {
+        $name = 'StockFlow Administrator';
+        $email = 'admin@example.com';
+        $password = 'SecureTestPassword123!';
+
+        $administrator = app(BootstrapAdministrator::class)->handle(
+            $name,
+            $email,
+            $password,
+        );
+
+        $response = $this->post(route('login.store'), [
+            'email' => $administrator->email,
+            'password' => $password,
+        ]);
+        $this->assertAuthenticatedAs($administrator);
+        $response->assertRedirect(route('dashboard', absolute: false));
+        $response = $this->get(route('dashboard', absolute: false));
+        $response->assertOk();
+        $this->post(route('logout'));
+        $this->assertGuest();
+        $response = $this->get(route('dashboard', absolute: false));
+        $response->assertRedirect(route('login', absolute: false));
     }
 }
