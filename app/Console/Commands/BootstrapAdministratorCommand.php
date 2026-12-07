@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Actions\Auth\BootstrapAdministrator;
 use App\Concerns\PasswordValidationRules;
 use App\Exceptions\Auth\BootstrapNotAllowedException;
+use App\Support\EmailNormalizer;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -25,7 +26,9 @@ class BootstrapAdministratorCommand extends Command
         $email = $this->ask('Administrator email:');
         $password = $this->secret('Password:', false);
         $passwordConfirmation = $this->secret('Confirm password:', false);
-
+        if ($email !== null) {
+            $email = EmailNormalizer::normalize($email);
+        }
         $validator = Validator::make([
             'name' => $name,
             'email' => $email,

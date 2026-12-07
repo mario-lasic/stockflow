@@ -84,4 +84,22 @@ class AuthenticationTest extends TestCase
         $response = $this->get(route('dashboard', absolute: false));
         $response->assertRedirect(route('login', absolute: false));
     }
+
+    public function test_user_can_login_regardless_of_email_case(): void
+    {
+        $name = 'StockFlow Administrator';
+        $email = 'Admin@Example.com';
+        $password = 'SecureTestPassword123!';
+
+        $administrator = app(BootstrapAdministrator::class)->handle(
+            $name,
+            $email,
+            $password,
+        );
+        $response = $this->post(route('login.store'), [
+            'email' => $administrator->email,
+            'password' => $password,
+        ]);
+        $response->assertRedirect(route('dashboard', absolute: false));
+    }
 }

@@ -28,7 +28,9 @@ class BootstrapAdministratorCommandTest extends TestCase
             ->doesntExpectOutputToContain($password)
             ->assertSuccessful();
 
-        $user = User::where('email', $email)->first();
+        $user =
+            User::where('email', $email)
+                ->first();
         $this->assertNotNull($user);
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseHas('users', [
@@ -144,5 +146,55 @@ class BootstrapAdministratorCommandTest extends TestCase
             ->expectsQuestion('Confirm password:', null)
             ->expectsOutput('Administrator data is invalid.')
             ->assertExitCode(1);
+    }
+
+    public function test_command_accepts_and_normalizes_email(): void
+    {
+        $name = 'StockFlow Administrator';
+        $email = ' Admin@example.com';
+        $expectedEmail = 'admin@example.com';
+        $password = 'SecureTestPassword123!';
+
+        $this->expectOutputString('');
+        $this->artisan('stockflow:bootstrap-admin')
+            ->expectsQuestion('Administrator name:', $name)
+            ->expectsQuestion('Administrator email:', $email)
+            ->expectsQuestion('Password:', $password)
+            ->expectsQuestion('Confirm password:', $password)
+            ->expectsOutput('Administrator created successfully.')
+            ->doesntExpectOutputToContain($password)
+            ->assertSuccessful();
+
+        $user =
+            User::where('email', $expectedEmail)
+                ->first();
+        $this->assertNotNull($user);
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseHas('users', [
+            'name' => $name,
+            'email' => $expectedEmail,
+        ]);
+        $this->assertSame(UserRole::Admin, $user->role);
+        $this->assertSame($expectedEmail, $user->email);
+        $this->assertTrue($user->is_active);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertTrue(Hash::check($password, $user->password));
+    }
+
+    public function test_command_rejects_missing_email(): void
+    {
+        $name = 'StockFlow Administrator';
+        $password = 'SecureTestPassword123!';
+
+        $this->expectOutputString('');
+        $this->artisan('stockflow:bootstrap-admin')
+            ->expectsQuestion('Administrator name:', $name)
+            ->expectsQuestion('Administrator email:', null)
+            ->expectsQuestion('Password:', $password)
+            ->expectsQuestion('Confirm password:', $password)
+            ->expectsOutput('Administrator data is invalid.')
+            ->assertExitCode(1);
+
+        $this->assertDatabaseCount('users', 0);
     }
 }

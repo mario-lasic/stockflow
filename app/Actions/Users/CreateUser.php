@@ -4,6 +4,7 @@ namespace App\Actions\Users;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Support\EmailNormalizer;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -18,6 +19,8 @@ class CreateUser
     ): User {
         Gate::forUser($actor)
             ->authorize('create', User::class);
+
+        $email = EmailNormalizer::normalize($email);
 
         $validator = Validator::make([
             'name' => $name,

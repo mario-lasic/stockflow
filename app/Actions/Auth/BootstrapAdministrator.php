@@ -5,6 +5,7 @@ namespace App\Actions\Auth;
 use App\Enums\UserRole;
 use App\Exceptions\Auth\BootstrapNotAllowedException;
 use App\Models\User;
+use App\Support\EmailNormalizer;
 use Illuminate\Support\Facades\DB;
 
 class BootstrapAdministrator
@@ -19,6 +20,8 @@ class BootstrapAdministrator
         string $email,
         string $password,
     ): User {
+        $email = EmailNormalizer::normalize($email);
+
         return DB::transaction(function () use ($name, $email, $password): User {
             DB::statement('SELECT pg_advisory_xact_lock(?)', [self::BOOTSTRAP_LOCK_KEY]);
             if (User::exists()) {

@@ -173,4 +173,20 @@ class BootstrapAdministratorTest extends TestCase
             DB::purge('bootstrap_lock_holder');
         }
     }
+
+    public function test_bootstrap_normalizes_administrator_email(): void
+    {
+        $name = 'StockFlow Administrator';
+        $email = ' Admin@Example.com ';
+        $password = 'SecureTestPassword123!';
+        $expectedEmail = 'admin@example.com';
+
+        $action = new BootstrapAdministrator;
+        $user = $action->handle($name, $email, $password);
+        $this->assertSame($expectedEmail, $user->email);
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'email' => $expectedEmail,
+        ]);
+    }
 }

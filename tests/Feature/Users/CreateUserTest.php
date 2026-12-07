@@ -59,7 +59,7 @@ class CreateUserTest extends TestCase
                 ]);
 
         $name = 'Warehouse Admin';
-        $email = 'Warehouse@admin.test';
+        $email = 'warehouse@admin.test';
 
         $action = new CreateUser;
         $user = $action->handle($administrator, $name, $email, $role);
@@ -156,6 +156,89 @@ class CreateUserTest extends TestCase
 
         $action = new CreateUser;
 
+        try {
+            $action->handle($administrator, $name, $email, $role);
+            $this->fail('ValidationException should have been thrown.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('email', $exception->errors());
+        }
+
+        $this->assertDatabaseCount('users', 2);
+    }
+
+    public function test_email_is_normalized_before_user_creation(): void
+    {
+        $administrator = User::factory()->create([
+            'role' => UserRole::Admin,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $name = 'Warehouse Operator';
+        $email = ' Operator@Example.com ';
+        $expectedEmail = 'operator@example.com';
+        $role = UserRole::Operator;
+
+        $action = new CreateUser;
+        $user = $action->handle($administrator, $name, $email, $role);
+        $this->assertSame($expectedEmail, $user->email);
+        $this->assertDatabaseHas('users', [
+            'email' => $expectedEmail,
+        ]);
+    }
+
+    public function test_duplicate_email_is_rejected_regardless_of_case(): void
+    {
+        $administrator =
+            User::factory()
+                ->create([
+                    'role' => UserRole::Admin,
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]);
+
+        $existingUser =
+            User::factory()
+                ->create([
+                    'email' => 'operator@example.com',
+                ]);
+
+        $name = 'Warehouse Operator';
+        $email = 'Operator@example.com';
+        $role = UserRole::Operator;
+
+        $action = new CreateUser;
+        try {
+            $action->handle($administrator, $name, $email, $role);
+            $this->fail('ValidationException should have been thrown.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('email', $exception->errors());
+        }
+
+        $this->assertDatabaseCount('users', 2);
+    }
+
+    public function test_duplicate_email_with_surrounding_whitespace_is_rejected(): void
+    {
+        $administrator =
+            User::factory()
+                ->create([
+                    'role' => UserRole::Admin,
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]);
+
+        $existingUser =
+            User::factory()
+                ->create([
+                    'email' => 'operator@example.com',
+                ]);
+
+        $name = 'Warehouse Operator';
+        $email = ' operator@example.com';
+        $role = UserRole::Operator;
+
+        $action = new CreateUser;
         try {
             $action->handle($administrator, $name, $email, $role);
             $this->fail('ValidationException should have been thrown.');
