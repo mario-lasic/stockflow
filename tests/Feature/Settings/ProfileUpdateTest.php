@@ -4,6 +4,8 @@ namespace Tests\Feature\Settings;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Livewire\Exceptions\ComponentNotFoundException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -17,7 +19,6 @@ class ProfileUpdateTest extends TestCase
         $this->actingAs($user =
             User::factory()
                 ->create());
-
         $this->get(route('profile.edit'))
             ->assertOk();
     }
@@ -33,9 +34,11 @@ class ProfileUpdateTest extends TestCase
         $response = Livewire::test('pages::settings.profile')
             ->set('name', 'Test User')
             ->set('email', 'test@example.com')
+            ->set('current_password', 'password')
             ->call('updateProfileInformation');
 
         $response->assertHasNoErrors();
+        $response->assertSet('current_password', '');
         $response->assertRedirect(route('verification.notice'));
         $user->refresh();
 
@@ -55,6 +58,7 @@ class ProfileUpdateTest extends TestCase
         Livewire::test('pages::settings.profile')
             ->set('name', 'Test User')
             ->set('email', 'Test@Example.com')
+            ->set('current_password', 'password')
             ->call('updateProfileInformation')
             ->assertHasNoErrors();
 
@@ -81,6 +85,7 @@ class ProfileUpdateTest extends TestCase
         Livewire::test('pages::settings.profile')
             ->set('name', 'Test User')
             ->set('email', 'Taken@Example.com')
+            ->set('current_password', 'password')
             ->call('updateProfileInformation')
             ->assertHasErrors(['email']);
     }
@@ -153,8 +158,8 @@ class ProfileUpdateTest extends TestCase
             ->assertRedirect(route('verification.notice'));
     }
 
-    public function test_unverified_user_cannot_update_profile_information(
-    ): void {
+    public function test_unverified_user_cannot_update_profile_information(): void
+    {
         $user =
             User::factory()
                 ->unverified()
@@ -181,5 +186,173 @@ class ProfileUpdateTest extends TestCase
             'email' => $newEmail,
             'name' => $newName,
         ]);
+    }
+
+    public function test_email_cannot_be_changed_without_current_password(): void
+    {
+        $user =
+            User::factory()
+                ->create([
+                    'name' => 'Original Name',
+                    'email' => 'operator@example.com',
+                    'email_verified_at' => now()->subDays(7),
+                ]);
+
+        $originalName = $user->name;
+        $originalEmail = $user->email;
+        $originalVerifiedAt = $user->email_verified_at;
+
+        $newName = 'Updated Name';
+        $newEmail = 'updated@example.com';
+
+        $this->actingAs($user);
+        $response = Livewire::test('pages::settings.profile')
+            ->set('name', $newName)
+            ->set('email', $newEmail)
+            ->call('updateProfileInformation');
+
+        $response->assertHasErrors(['current_password']);
+        $user->refresh();
+        $this->assertSame($originalName, $user->name);
+        $this->assertSame($originalEmail, $user->email);
+        $this->assertEquals($originalVerifiedAt, $user->email_verified_at);
+    }
+
+    public function test_email_cannot_be_changed_with_incorrect_password(): void
+    {
+        $currentPassword = 'SecurePassword123!';
+        $incorrectPassword = 'IncorrectPassword456!';
+
+        $user =
+            User::factory()
+                ->create([
+                    'name' => 'Original Name',
+                    'email' => 'operator@example.com',
+                    'password' => Hash::make($currentPassword),
+                    'email_verified_at' => now()->subDays(7),
+                ]);
+
+        $originalName = $user->name;
+        $originalEmail = $user->email;
+        $originalVerifiedAt = $user->email_verified_at;
+        $originalPasswordHash = $user->password;
+
+        $newName = 'Updated Name';
+        $newEmail = 'updated@example.com';
+
+        $this->actingAs($user);
+        $response = Livewire::test('pages::settings.profile')
+            ->set('name', $newName)
+            ->set('email', $newEmail)
+            ->set('current_password', $incorrectPassword)
+            ->assertSet('current_password', $incorrectPassword)
+            ->call('updateProfileInformation');
+        $response->assertHasErrors(['current_password']);
+        $response->assertSet('current_password', '');
+        $user->refresh();
+        $this->assertSame($originalName, $user->name);
+        $this->assertSame($originalEmail, $user->email);
+        $this->assertEquals($originalVerifiedAt, $user->email_verified_at);
+        $this->assertSame($originalPasswordHash, $user->password);
+    }
+
+    public function test_equivalent_email_does_not_require_password_or_reverification(): void
+    {
+        $user =
+            User::factory()
+                ->create([
+                    'name' => 'Original Name',
+                    'email' => 'operator@example.com',
+                    'email_verified_at' => now()->subDays(7),
+                ]);
+
+        $originalEmail = $user->email;
+        $originalVerifiedAt = $user->email_verified_at;
+        $originalPasswordHash = $user->password;
+
+        $newName = 'Updated Name';
+        $submittedEmail = ' Operator@Example.com ';
+
+        $this->actingAs($user);
+
+        $response = Livewire::test('pages::settings.profile')
+            ->set('name', $newName)
+            ->set('email', $submittedEmail)
+            ->call('updateProfileInformation');
+        $response->assertSet('email', $originalEmail);
+        $response->assertHasNoErrors();
+        $response->assertNoRedirect();
+        $user->refresh();
+        $this->assertSame($newName, $user->name);
+        $this->assertSame($originalEmail, $user->email);
+        $this->assertEquals($originalVerifiedAt, $user->email_verified_at);
+        $this->assertSame($originalPasswordHash, $user->password);
+    }
+
+    public function test_password_reset_token_is_invalidated_when_email_is_updated(): void
+    {
+        $currentPassword = 'SecurePassword123!';
+
+        $user =
+            User::factory()
+                ->create([
+                    'name' => 'Original Name',
+                    'email' => 'operator@example.com',
+                    'password' => Hash::make($currentPassword),
+                    'email_verified_at' => now()->subDays(7),
+                ]);
+
+        $originalEmail = $user->email;
+        $newEmail = 'updated@example.com';
+
+        $broker = Password::broker();
+        $token = $broker->createToken($user);
+
+        $this->actingAs($user);
+        $this->assertTrue($broker->tokenExists($user, $token));
+        $this->assertDatabaseHas('password_reset_tokens', [
+            'email' => $user->email,
+        ]);
+
+        $response = Livewire::test('pages::settings.profile')
+            ->set('email', $newEmail)
+            ->set('current_password', $currentPassword)
+            ->call('updateProfileInformation');
+        $response->assertHasNoErrors();
+        $response->assertSet('current_password', '');
+        $response->assertRedirect(route('verification.notice'));
+        $user->refresh();
+        $this->assertSame($newEmail, $user->email);
+        $this->assertNull($user->email_verified_at);
+        $this->assertDatabaseMissing('password_reset_tokens', [
+            'email' => $originalEmail,
+        ]);
+    }
+
+    public function test_validation_errors_are_cleared_after_successful_profile_update(): void
+    {
+        $user =
+            User::factory()
+                ->create([
+                    'name' => 'Original Name',
+                    'email' => 'operator@example.com',
+                ]);
+
+        $newName = 'Updated Name';
+        $originalEmail = $user->email;
+        $newEmail = 'updated@example.com';
+
+        $this->actingAs($user);
+        $component = Livewire::test('pages::settings.profile')
+            ->set('name', $newName)
+            ->set('email', $newEmail)
+            ->call('updateProfileInformation');
+        $component->assertHasErrors(['current_password']);
+        $component->set('email', $originalEmail)
+            ->call('updateProfileInformation');
+        $component->assertHasNoErrors();
+        $component->assertNoRedirect();
+        $user->refresh();
+        $this->assertSame($newName, $user->name);
     }
 }

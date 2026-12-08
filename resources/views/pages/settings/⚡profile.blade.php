@@ -1,15 +1,15 @@
 <?php
 
-use App\Concerns\ProfileValidationRules;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use App\Actions\Users\UpdateUserProfile;
 
 new #[Title('Profile settings')] class extends Component {
     public string $name = '';
     public string $email = '';
+    public string $current_password = '';
 
     /**
      * Mount the component.
@@ -26,22 +26,16 @@ new #[Title('Profile settings')] class extends Component {
     public function updateProfileInformation(): void
     {
         $user = Auth::user();
-        abort_unless($user->hasVerifiedEmail(), 403);
-
-        if (config('fortify.lowercase_usernames')) {
-            $this->email = Str::lower($this->email);
+        $action = app(UpdateUserProfile::class);
+        try {
+            $updatedUser = $action->handle($user, $this->name, $this->email, $this->current_password);
+        } finally {
+            $this->reset('current_password');
         }
-
-        $validated = $this->validate(ProfileValidationRules::profileRules($user->id));
-
-        $user->fill($validated);
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
-        if ($user->wasChanged('email')) {
+        $this->name = $updatedUser->name;
+        $this->email = $updatedUser->email;
+        $this->resetValidation();
+        if ($updatedUser->wasChanged('email')) {
             $this->redirectRoute('verification.notice');
             return;
         }
@@ -55,21 +49,68 @@ new #[Title('Profile settings')] class extends Component {
 
     <flux:heading level="2" class="sr-only">{{ __('Profile settings') }}</flux:heading>
 
-    <x-pages::settings.layout :heading="__('Profile')" :subheading="__('Update your name and email address')">
-        <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
-            <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name"/>
+    <x-pages::settings.layout :heading="__('Profile')" :subheading="__('Manage your personal information and email address.')">
+        <form wire:submit="updateProfileInformation"
+              class="w-full max-w-2xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-4 sm:p-6 space-y-6">
+            @php($authUser = auth()->user())
+            <div class="flex items-center gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-700">
+                <flux:avatar circle :initials="$authUser->initials()" size="lg" />
 
-            <div>
-                <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email"/>
-            </div>
+                <div class="min-w-0 flex-1">
+                    <flux:heading size="lg" class="truncate">{{ $authUser->name }}</flux:heading>
 
-            <div class="flex items-center gap-4">
-                <div class="flex items-center justify-end">
-                    <flux:button variant="primary" type="submit" class="w-full" data-test="update-profile-button">
-                        {{ __('Save') }}
-                    </flux:button>
+                    <flux:text class="truncate">{{ $authUser->email }}</flux:text>
+
+                    <flux:text size="sm" class="mt-1">
+                        {{ \Illuminate\Support\Str::headline($authUser->role->value) }}
+                    </flux:text>
                 </div>
 
+                <div class="ml-auto shrink-0 self-center">
+                    @if ($authUser->hasVerifiedEmail())
+                        <flux:badge color="green" size="sm" icon="check-circle">{{ __('Verified') }}</flux:badge>
+                    @else
+                        <flux:badge color="amber" size="sm" icon="exclamation-circle">{{ __('Unverified') }}</flux:badge>
+                    @endif
+                </div>
+            </div>
+            <flux:heading size="lg" level="3">
+                {{ __('Personal information') }}
+            </flux:heading>
+
+            <div>
+                <flux:input wire:model="name" :label="__('Name')" type="text" required autocomplete="name"/>
+            </div>
+
+
+            <flux:input
+                wire:model="email"
+                :label="__('Email address')"
+                type="email"
+                required
+                autocomplete="email"
+                :description="__('Changing your email address requires re-verification.')"
+            />
+
+            <div>
+                <flux:input
+                    wire:model="current_password"
+                    :label="__('Current password')"
+                    type="password"
+                    autocomplete="current-password"
+                    :description="__('Required only when changing your email address.')"
+                    viewable
+                />
+            </div>
+
+            <div class="flex justify-end border-t border-zinc-200 pt-6 dark:border-zinc-700">
+                <flux:button
+                    variant="primary"
+                    type="submit"
+                    data-test="update-profile-button"
+                >
+                    {{ __('Save changes') }}
+                </flux:button>
             </div>
         </form>
     </x-pages::settings.layout>
