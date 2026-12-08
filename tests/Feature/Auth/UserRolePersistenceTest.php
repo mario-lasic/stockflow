@@ -34,6 +34,27 @@ class UserRolePersistenceTest extends TestCase
         ]);
     }
 
+    public function test_database_defaults_user_activity_to_active(): void
+    {
+        $attributes = [
+            'name' => 'Warehouse Employee',
+            'email' => 'employee@example.com',
+            'password' => Hash::make('SecureTestPassword123!'),
+        ];
+
+        $id =
+            DB::table('users')
+                ->insertGetId($attributes);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $id,
+            'name' => $attributes['name'],
+            'email' => $attributes['email'],
+            'role' => UserRole::Operator->value,
+            'is_active' => true,
+        ]);
+    }
+
     public static function validRoles(): array
     {
         return [
