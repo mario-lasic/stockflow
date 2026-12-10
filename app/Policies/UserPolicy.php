@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\UserRole;
 use App\Models\User;
 
 class UserPolicy
@@ -12,7 +11,7 @@ class UserPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $this->isEligibleAdministrator($user);
+        return $user->isEligibleAdministrator();
     }
 
     /**
@@ -28,7 +27,7 @@ class UserPolicy
      */
     public function create(User $user): bool
     {
-        return $this->isEligibleAdministrator($user);
+        return $user->isEligibleAdministrator();
     }
 
     /**
@@ -63,8 +62,8 @@ class UserPolicy
         return false;
     }
 
-    private function isEligibleAdministrator(User $user): bool
+    public function deactivate(User $user): bool
     {
-        return $user->role === UserRole::Admin && $user->is_active && $user->hasVerifiedEmail();
+        return $user->isEligibleAdministrator();
     }
 }
