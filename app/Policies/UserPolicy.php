@@ -12,7 +12,7 @@ class UserPolicy
      */
     public function viewAny(User $user): bool
     {
-        return false;
+        return $this->isEligibleAdministrator($user);
     }
 
     /**
@@ -28,7 +28,7 @@ class UserPolicy
      */
     public function create(User $user): bool
     {
-        return $user->role === UserRole::Admin && $user->is_active && $user->hasVerifiedEmail();
+        return $this->isEligibleAdministrator($user);
     }
 
     /**
@@ -61,5 +61,10 @@ class UserPolicy
     public function forceDelete(User $user, User $model): bool
     {
         return false;
+    }
+
+    private function isEligibleAdministrator(User $user): bool
+    {
+        return $user->role === UserRole::Admin && $user->is_active && $user->hasVerifiedEmail();
     }
 }
