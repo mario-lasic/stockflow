@@ -11,7 +11,7 @@ Route::middleware(['auth', 'verified'])
         Route::view('dashboard', 'dashboard')
             ->name('dashboard');
 
-        Route::get('/users/create', fn () => 'Create user')
+        Route::livewire('/users/create', 'pages::users.create')
             ->name('users.create')
             ->can('create', User::class);
 
