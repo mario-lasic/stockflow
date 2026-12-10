@@ -15,9 +15,9 @@ Route::middleware(['auth', 'verified'])
             ->name('users.create')
             ->can('create', User::class);
 
-        Route::get('/users', fn () => 'Users')
+        Route::livewire('/users', 'pages::users.index')
             ->name('users.index')
-            ->can('view-any', User::class);
+            ->can('viewAny', User::class);
     });
 
 require __DIR__.'/settings.php';
