@@ -4,10 +4,13 @@ namespace Tests\Feature\Users;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class UserCreationTest extends TestCase
@@ -18,11 +21,13 @@ class UserCreationTest extends TestCase
     {
         Notification::fake();
 
-        $administrator = User::factory()->create([
-            'role' => UserRole::Admin,
-            'is_active' => true,
-            'email_verified_at' => now(),
-        ]);
+        $administrator =
+            User::factory()
+                ->create([
+                    'role' => UserRole::Admin,
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]);
 
         $this->actingAs($administrator);
 
@@ -54,12 +59,14 @@ class UserCreationTest extends TestCase
     ): void {
         Notification::fake();
 
-        $administrator = User::factory()->create([
-            'email' => 'admin@example.com',
-            'role' => UserRole::Admin,
-            'is_active' => true,
-            'email_verified_at' => now(),
-        ]);
+        $administrator =
+            User::factory()
+                ->create([
+                    'email' => 'admin@example.com',
+                    'role' => UserRole::Admin,
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]);
 
         $this->actingAs($administrator);
 
@@ -79,22 +86,40 @@ class UserCreationTest extends TestCase
     {
         return [
             'missing name' => [
-                '', 'employee@example.com', 'operator', 'name',
+                '',
+                'employee@example.com',
+                'operator',
+                'name',
             ],
             'missing email' => [
-                'Employee', '', 'operator', 'email',
+                'Employee',
+                '',
+                'operator',
+                'email',
             ],
             'invalid email' => [
-                'Employee', 'invalid-email', 'operator', 'email',
+                'Employee',
+                'invalid-email',
+                'operator',
+                'email',
             ],
             'duplicate email' => [
-                'Employee', ' ADMIN@EXAMPLE.COM ', 'operator', 'email',
+                'Employee',
+                ' ADMIN@EXAMPLE.COM ',
+                'operator',
+                'email',
             ],
             'missing role' => [
-                'Employee', 'employee@example.com', '', 'role',
+                'Employee',
+                'employee@example.com',
+                '',
+                'role',
             ],
             'invalid role' => [
-                'Employee', 'employee@example.com', 'superadmin', 'role',
+                'Employee',
+                'employee@example.com',
+                'superadmin',
+                'role',
             ],
         ];
     }
@@ -105,11 +130,13 @@ class UserCreationTest extends TestCase
         bool $isActive,
         bool $isVerified,
     ): void {
-        $user = User::factory()->create([
-            'role' => $role,
-            'is_active' => $isActive,
-            'email_verified_at' => $isVerified ? now() : null,
-        ]);
+        $user =
+            User::factory()
+                ->create([
+                    'role' => $role,
+                    'is_active' => $isActive,
+                    'email_verified_at' => $isVerified ? now() : null,
+                ]);
 
         $this->actingAs($user);
 
@@ -133,11 +160,13 @@ class UserCreationTest extends TestCase
     {
         Notification::fake();
 
-        $administrator = User::factory()->create([
-            'role' => UserRole::Admin,
-            'is_active' => true,
-            'email_verified_at' => now(),
-        ]);
+        $administrator =
+            User::factory()
+                ->create([
+                    'role' => UserRole::Admin,
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]);
 
         $this->actingAs($administrator);
 
@@ -159,5 +188,134 @@ class UserCreationTest extends TestCase
         $this->assertDatabaseCount('users', 1);
 
         Notification::assertNothingSent();
+    }
+
+    public function test_password_setup_link_is_sent_after_user_creation(): void
+    {
+        Notification::fake();
+
+        $administrator =
+            User::factory()
+                ->create([
+                    'role' => UserRole::Admin,
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]);
+
+        $this->actingAs($administrator);
+
+        Livewire::test('pages::users.create')
+            ->set('name', 'Warehouse Employee')
+            ->set('email', 'employee@example.com')
+            ->set('role', UserRole::Operator->value)
+            ->call('createUser')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('users.index'));
+
+        $user = User::where('email', 'employee@example.com')
+            ->sole();
+
+        Notification::assertSentTo(
+            $user,
+            ResetPassword::class,
+        );
+
+        $this->assertDatabaseHas('password_reset_tokens', [
+            'email' => $user->email,
+        ]);
+        $this->assertSame(
+            'setup_sent',
+            session('user_creation_status'),
+        );
+    }
+
+    public function test_user_account_is_preserved_when_password_setup_delivery_fails(): void
+    {
+        $administrator =
+            User::factory()
+                ->create([
+                    'role' => UserRole::Admin,
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]);
+
+        Password::shouldReceive('sendResetLink')
+            ->once()
+            ->with(['email' => 'employee@example.com'])
+            ->andThrow(new TransportException('SMTP unavailable.'));
+
+        $this->actingAs($administrator);
+
+        Livewire::test('pages::users.create')
+            ->set('name', 'Warehouse Employee')
+            ->set('email', 'employee@example.com')
+            ->set('role', UserRole::Operator->value)
+            ->call('createUser')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('users.index'));
+
+        $this->assertDatabaseCount('users', 2);
+
+        $this->assertDatabaseHas('users', [
+            'name' => 'Warehouse Employee',
+            'email' => 'employee@example.com',
+            'role' => UserRole::Operator->value,
+            'is_active' => true,
+            'email_verified_at' => null,
+        ]);
+
+        $this->assertSame(
+            'setup_failed',
+            session('user_creation_status'),
+        );
+    }
+
+    #[DataProvider('unsuccessfulPasswordSetupStatuses')]
+    public function test_user_account_is_preserved_when_password_broker_returns_failure(
+        string $status,
+    ): void {
+        $administrator = User::factory()->create([
+            'role' => UserRole::Admin,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        Password::shouldReceive('sendResetLink')
+            ->once()
+            ->with(['email' => 'employee@example.com'])
+            ->andReturn($status);
+
+        $this->actingAs($administrator);
+
+        Livewire::test('pages::users.create')
+            ->set('name', 'Warehouse Employee')
+            ->set('email', 'employee@example.com')
+            ->set('role', UserRole::Operator->value)
+            ->call('createUser')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('users.index'));
+
+        $this->assertDatabaseCount('users', 2);
+
+        $this->assertDatabaseHas('users', [
+            'name' => 'Warehouse Employee',
+            'email' => 'employee@example.com',
+            'role' => UserRole::Operator->value,
+            'is_active' => true,
+            'email_verified_at' => null,
+        ]);
+
+        $this->assertSame(
+            'setup_failed',
+            session('user_creation_status'),
+        );
+    }
+
+    public static function unsuccessfulPasswordSetupStatuses(): array
+    {
+        return [
+            'reset throttled' => [Password::ResetThrottled],
+            'invalid user' => [Password::InvalidUser],
+        ];
     }
 }

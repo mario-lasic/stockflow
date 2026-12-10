@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Users\CreateUser;
+use App\Actions\Users\SendPasswordSetupLink;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -8,6 +9,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Illuminate\Support\Facades\Password;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 new #[Title('Create user')] class extends Component {
     public string $name = '';
@@ -23,7 +26,8 @@ new #[Title('Create user')] class extends Component {
     {
         Gate::authorize('create', User::class);
         $actor = Auth::user();
-        $action = app(CreateUser::class);
+        $createUserAction = app(CreateUser::class);
+        $sendPasswordAction = app(SendPasswordSetupLink::class);
 
         $role = UserRole::tryFrom($this->role);
         if ($role === null) {
@@ -32,7 +36,19 @@ new #[Title('Create user')] class extends Component {
             ]);
         }
 
-        $action->handle($actor, $this->name, $this->email, $role);
+        $user = $createUserAction->handle($actor, $this->name, $this->email, $role);
+
+        try {
+            $setupStatus = $sendPasswordAction->handle($actor, $user);
+            if ($setupStatus === Password::ResetLinkSent) {
+                session()->flash('user_creation_status', 'setup_sent');
+            } else {
+                session()->flash('user_creation_status', 'setup_failed');
+            }
+        } catch (TransportExceptionInterface) {
+            session()->flash('user_creation_status', 'setup_failed');
+        }
+
         $this->redirectRoute('users.index');
     }
 };

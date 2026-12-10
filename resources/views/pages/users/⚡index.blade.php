@@ -46,6 +46,45 @@ new #[Title('Users')] class extends Component {
         </flux:button>
     </div>
 
+
+    {{-- User creation feedback --}}
+    @if (session('user_creation_status') === 'setup_sent')
+        <div
+            role="status"
+            class="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-green-800 dark:border-green-800 dark:bg-green-950/30 dark:text-green-300"
+        >
+            <flux:icon.check-circle class="mt-0.5 size-5 shrink-0"/>
+
+            <div class="space-y-1">
+                <p class="font-medium">
+                    {{ __('User created successfully') }}
+                </p>
+
+                <p class="text-sm">
+                    {{ __('The password setup link has been sent.') }}
+                </p>
+            </div>
+        </div>
+    @elseif (session('user_creation_status') === 'setup_failed')
+        <div
+            role="alert"
+            class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
+        >
+            <flux:icon.exclamation-triangle class="mt-0.5 size-5 shrink-0"/>
+
+            <div class="space-y-1">
+                <p class="font-medium">
+                    {{ __('User created with a warning') }}
+                </p>
+
+                <p class="text-sm">
+                    {{ __('The password setup link could not be sent. The user can request a password reset from the sign-in page.') }}
+                </p>
+            </div>
+        </div>
+    @endif
+
+
     {{-- User directory --}}
     <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
 

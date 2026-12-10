@@ -368,4 +368,63 @@ class UserDirectoryTest extends TestCase
             $extractUserRows($component->html()),
         );
     }
+
+    #[DataProvider('userCreationFeedbackData')]
+    public function test_user_directory_displays_user_creation_feedback(
+        ?string $status,
+        ?string $expectedMessage,
+        ?string $unexpectedMessage,
+    ): void {
+        $administrator = User::factory()->create([
+            'role' => UserRole::Admin,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $this->actingAs($administrator);
+
+        if ($status !== null) {
+            $this->withSession([
+                'user_creation_status' => $status,
+            ]);
+        }
+
+        $response = $this->get(route('users.index'));
+
+        $response->assertOk();
+
+        if ($expectedMessage !== null) {
+            $response->assertSeeText($expectedMessage);
+        }
+
+        if ($unexpectedMessage !== null) {
+            $response->assertDontSeeText($unexpectedMessage);
+        }
+
+        if ($status === null) {
+            $response->assertDontSeeText('User created successfully');
+            $response->assertDontSeeText('User created with a warning');
+        }
+    }
+
+    public static function userCreationFeedbackData(): array
+    {
+        return [
+            'successful delivery' => [
+                'setup_sent',
+                'User created successfully',
+                'User created with a warning',
+            ],
+            'failed delivery' => [
+                'setup_failed',
+                'User created with a warning',
+                'User created successfully',
+            ],
+            'no feedback' => [
+                null,
+                null,
+                null,
+            ],
+        ];
+    }
 }
