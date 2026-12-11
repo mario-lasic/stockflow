@@ -29,6 +29,7 @@ class DeactivateUser
 
             $target->is_active = false;
             $target->session_version = $target->session_version + 1;
+            $target->remember_token = null;
             $target->save();
         });
     }
