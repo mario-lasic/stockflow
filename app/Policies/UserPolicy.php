@@ -71,4 +71,9 @@ class UserPolicy
     {
         return $user->isEligibleAdministrator();
     }
+
+    public function reactivate(User $user): bool
+    {
+        return $user->isEligibleAdministrator();
+    }
 }
