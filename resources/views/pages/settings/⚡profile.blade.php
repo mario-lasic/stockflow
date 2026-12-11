@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use App\Actions\Users\UpdateUserProfile;
+use App\Exceptions\Users\LastEligibleAdministratorException;
 
 new #[Title('Profile settings')] class extends Component {
     public string $name = '';
@@ -23,25 +24,47 @@ new #[Title('Profile settings')] class extends Component {
     /**
      * Update the profile information for the currently authenticated user.
      */
+
     public function updateProfileInformation(): void
     {
         $user = Auth::user();
         $action = app(UpdateUserProfile::class);
+
         try {
-            $updatedUser = $action->handle($user, $this->name, $this->email, $this->current_password);
+            $updatedUser = $action->handle(
+                $user,
+                $this->name,
+                $this->email,
+                $this->current_password,
+            );
+        } catch (LastEligibleAdministratorException) {
+            $this->addError(
+                'email',
+                __('You cannot change your email address because you are the last eligible administrator.'),
+            );
+
+            return;
         } finally {
             $this->reset('current_password');
         }
+
         $this->name = $updatedUser->name;
         $this->email = $updatedUser->email;
+
         $this->resetValidation();
+
         if ($updatedUser->wasChanged('email')) {
             $this->redirectRoute('verification.notice');
+
             return;
         }
 
-        Flux::toast(variant: 'success', text: __('Profile updated.'));
+        Flux::toast(
+            variant: 'success',
+            text: __('Profile updated.'),
+        );
     }
+
 }; ?>
 
 <section class="w-full">
@@ -49,12 +72,13 @@ new #[Title('Profile settings')] class extends Component {
 
     <flux:heading level="2" class="sr-only">{{ __('Profile settings') }}</flux:heading>
 
-    <x-pages::settings.layout :heading="__('Profile')" :subheading="__('Manage your personal information and email address.')">
+    <x-pages::settings.layout :heading="__('Profile')"
+                              :subheading="__('Manage your personal information and email address.')">
         <form wire:submit="updateProfileInformation"
               class="w-full max-w-2xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-4 sm:p-6 space-y-6">
             @php($authUser = auth()->user())
             <div class="flex items-center gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-700">
-                <flux:avatar circle :initials="$authUser->initials()" size="lg" />
+                <flux:avatar circle :initials="$authUser->initials()" size="lg"/>
 
                 <div class="min-w-0 flex-1">
                     <flux:heading size="lg" class="truncate">{{ $authUser->name }}</flux:heading>
@@ -70,7 +94,8 @@ new #[Title('Profile settings')] class extends Component {
                     @if ($authUser->hasVerifiedEmail())
                         <flux:badge color="green" size="sm" icon="check-circle">{{ __('Verified') }}</flux:badge>
                     @else
-                        <flux:badge color="amber" size="sm" icon="exclamation-circle">{{ __('Unverified') }}</flux:badge>
+                        <flux:badge color="amber" size="sm"
+                                    icon="exclamation-circle">{{ __('Unverified') }}</flux:badge>
                     @endif
                 </div>
             </div>

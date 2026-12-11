@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -354,5 +355,102 @@ class ProfileUpdateTest extends TestCase
         $component->assertNoRedirect();
         $user->refresh();
         $this->assertSame($newName, $user->name);
+    }
+
+    public function test_last_eligible_administrator_receives_email_validation_error(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Original Name',
+            'email' => 'admin@example.com',
+            'role' => UserRole::Admin,
+        ]);
+
+        $originalVerifiedAt = $user->email_verified_at;
+
+        $this->actingAs($user);
+
+        Livewire::test('pages::settings.profile')
+            ->set('name', 'Updated Name')
+            ->set('email', 'updated@example.com')
+            ->set('current_password', 'password')
+            ->call('updateProfileInformation')
+            ->assertHasErrors(['email'])
+            ->assertSee(
+                'You cannot change your email address because you are the last eligible administrator.',
+            )
+            ->assertSet('current_password', '')
+            ->assertNoRedirect();
+
+        $user->refresh();
+
+        $this->assertSame('Original Name', $user->name);
+        $this->assertSame('admin@example.com', $user->email);
+        $this->assertEquals(
+            $originalVerifiedAt,
+            $user->email_verified_at,
+        );
+        $this->assertTrue($user->isEligibleAdministrator());
+    }
+
+    public function test_administrator_can_change_email_when_another_eligible_administrator_exists(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'admin@example.com',
+            'role' => UserRole::Admin,
+        ]);
+
+        $remainingAdministrator = User::factory()->create([
+            'role' => UserRole::Admin,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test('pages::settings.profile')
+            ->set('email', 'updated@example.com')
+            ->set('current_password', 'password')
+            ->call('updateProfileInformation')
+            ->assertHasNoErrors()
+            ->assertSet('current_password', '')
+            ->assertRedirect(route('verification.notice'));
+
+        $user->refresh();
+
+        $this->assertSame('updated@example.com', $user->email);
+        $this->assertNull($user->email_verified_at);
+
+        $this->assertTrue(
+            $remainingAdministrator->refresh()
+                ->isEligibleAdministrator(),
+        );
+    }
+
+    public function test_continuity_error_is_cleared_after_successful_name_update(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Original Name',
+            'email' => 'admin@example.com',
+            'role' => UserRole::Admin,
+        ]);
+
+        $this->actingAs($user);
+
+        $component = Livewire::test('pages::settings.profile')
+            ->set('email', 'updated@example.com')
+            ->set('current_password', 'password')
+            ->call('updateProfileInformation')
+            ->assertHasErrors(['email']);
+
+        $component
+            ->set('email', 'admin@example.com')
+            ->set('name', 'Updated Name')
+            ->call('updateProfileInformation')
+            ->assertHasNoErrors()
+            ->assertNoRedirect();
+
+        $user->refresh();
+
+        $this->assertSame('Updated Name', $user->name);
+        $this->assertSame('admin@example.com', $user->email);
+        $this->assertTrue($user->isEligibleAdministrator());
     }
 }

@@ -3,7 +3,9 @@
 namespace App\Actions\Users;
 
 use App\Models\User;
+use App\Support\AdministratorContinuityGuard;
 use App\Support\EmailNormalizer;
+use App\Support\Locks\AdministratorContinuityLock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -21,30 +23,33 @@ class UpdateUserProfile
         string $email,
         ?string $currentPassword = null,
     ): User {
-        if (! $actor->hasVerifiedEmail()) {
-            throw new AuthorizationException;
-        }
+        DB::transaction(function () use ($actor, $name, $email, $currentPassword) {
+            AdministratorContinuityLock::acquire();
+            $actor->refresh();
 
-        $normalizedEmail = EmailNormalizer::normalize($email);
-        Validator::make(['name' => $name], ['name' => ['required', 'string', 'max:255']])
-            ->validate();
-        $emailChanged = $normalizedEmail !== $actor->email;
+            if (! $actor->hasVerifiedEmail() || ! $actor->is_active) {
+                throw new AuthorizationException;
+            }
 
-        if ($emailChanged) {
-            $this->validateCurrentPassword($actor, $currentPassword);
-            $this->validateEmail($actor, $normalizedEmail);
-        }
+            Validator::make(['name' => $name], ['name' => ['required', 'string', 'max:255']])
+                ->validate();
 
-        DB::transaction(function () use ($actor, $name, $normalizedEmail, $emailChanged) {
-            $actor->name = $name;
+            $normalizedEmail = EmailNormalizer::normalize($email);
+
+            $emailChanged = $normalizedEmail !== $actor->email;
 
             if ($emailChanged) {
+                $this->validateCurrentPassword($actor, $currentPassword);
+                $this->validateEmail($actor, $normalizedEmail);
+                AdministratorContinuityGuard::ensureCanRemove($actor);
                 Password::broker()
                     ->deleteToken($actor);
                 $actor->email_verified_at = null;
             }
 
+            $actor->name = $name;
             $actor->email = $normalizedEmail;
+
             if (! $actor->save()) {
                 throw new RuntimeException('Failed to persist user profile.');
             }
