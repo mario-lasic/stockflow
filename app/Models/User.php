@@ -29,6 +29,7 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $updated_at
  * @property UserRole $role
  * @property bool $is_active
+ * @property int $session_version
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
@@ -52,6 +53,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
+            'session_version' => 'integer',
         ];
     }
 
@@ -86,5 +88,6 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $attributes = [
         'role' => 'operator',
         'is_active' => true,
+        'session_version' => 1,
     ];
 }
