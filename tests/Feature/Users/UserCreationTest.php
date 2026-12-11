@@ -29,7 +29,7 @@ class UserCreationTest extends TestCase
                     'email_verified_at' => now(),
                 ]);
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         Livewire::test('pages::users.create')
             ->set('name', 'Warehouse Manager')
@@ -68,7 +68,7 @@ class UserCreationTest extends TestCase
                     'email_verified_at' => now(),
                 ]);
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         Livewire::test('pages::users.create')
             ->set('name', $name)
@@ -138,7 +138,7 @@ class UserCreationTest extends TestCase
                     'email_verified_at' => $isVerified ? now() : null,
                 ]);
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         Livewire::test('pages::users.create')
             ->assertForbidden();
@@ -168,7 +168,7 @@ class UserCreationTest extends TestCase
                     'email_verified_at' => now(),
                 ]);
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         $component = Livewire::test('pages::users.create')
             ->assertOk()
@@ -179,7 +179,7 @@ class UserCreationTest extends TestCase
         $administrator->role = UserRole::Manager;
         $administrator->save();
 
-        $this->actingAs($administrator->fresh());
+        $this->actingAsWithValidSession($administrator->fresh());
 
         $component
             ->call('createUser')
@@ -202,7 +202,7 @@ class UserCreationTest extends TestCase
                     'email_verified_at' => now(),
                 ]);
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         Livewire::test('pages::users.create')
             ->set('name', 'Warehouse Employee')
@@ -244,7 +244,7 @@ class UserCreationTest extends TestCase
             ->with(['email' => 'employee@example.com'])
             ->andThrow(new TransportException('SMTP unavailable.'));
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         Livewire::test('pages::users.create')
             ->set('name', 'Warehouse Employee')
@@ -285,7 +285,7 @@ class UserCreationTest extends TestCase
             ->with(['email' => 'employee@example.com'])
             ->andReturn($status);
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         Livewire::test('pages::users.create')
             ->set('name', 'Warehouse Employee')

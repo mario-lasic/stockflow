@@ -23,7 +23,7 @@ class AdministrativeNavigationTest extends TestCase
             'email_verified_at' => now(),
         ]);
 
-        $response = $this->actingAs($user)
+        $response = $this->actingAsWithValidSession($user)
             ->get(route('dashboard'));
 
         $response->assertOk();

@@ -32,7 +32,7 @@ class EmailVerificationTest extends TestCase
                 ->create();
 
         $response =
-            $this->actingAs($user)
+            $this->actingAsWithValidSession($user)
                 ->get(route('verification.notice'));
 
         $response->assertOk();
@@ -46,7 +46,7 @@ class EmailVerificationTest extends TestCase
                 ->create();
 
         $response =
-            $this->actingAs($user)
+            $this->actingAsWithValidSession($user)
                 ->get(route('appearance.edit'));
 
         $response->assertRedirect(route('verification.notice'));
@@ -68,7 +68,7 @@ class EmailVerificationTest extends TestCase
         );
 
         $response =
-            $this->actingAs($user)
+            $this->actingAsWithValidSession($user)
                 ->get($verificationUrl);
 
         Event::assertDispatched(Verified::class);
@@ -92,7 +92,7 @@ class EmailVerificationTest extends TestCase
             ['id' => $user->id, 'hash' => sha1('wrong-email')],
         );
 
-        $this->actingAs($user)
+        $this->actingAsWithValidSession($user)
             ->get($verificationUrl)
             ->assertForbidden();
 
@@ -118,7 +118,7 @@ class EmailVerificationTest extends TestCase
             ['id' => $user->id, 'hash' => sha1($user->email)],
         );
 
-        $this->actingAs($user)
+        $this->actingAsWithValidSession($user)
             ->get($verificationUrl)
             ->assertRedirect(route('dashboard', absolute: false).'?verified=1');
 
@@ -139,7 +139,7 @@ class EmailVerificationTest extends TestCase
                     'is_active' => true,
                 ]);
 
-        $this->actingAs($user)
+        $this->actingAsWithValidSession($user)
             ->post(route('verification.send'))
             ->assertRedirect();
         Notification::assertSentTo($user, VerifyEmail::class);
@@ -161,7 +161,7 @@ class EmailVerificationTest extends TestCase
 
         $originalVerifiedAt = $user->email_verified_at;
 
-        $this->actingAs($user)
+        $this->actingAsWithValidSession($user)
             ->post(route('verification.send'))
             ->assertRedirect(route('dashboard'));
         Notification::assertNothingSent();
@@ -183,7 +183,7 @@ class EmailVerificationTest extends TestCase
 
         $originalPasswordHash = $user->password;
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $this->get(route('dashboard'))
             ->assertRedirect(route('verification.notice'));
         $this->post(route('verification.send'))
@@ -230,7 +230,7 @@ class EmailVerificationTest extends TestCase
         $this->travel(61)
             ->minutes();
 
-        $this->actingAs($user)
+        $this->actingAsWithValidSession($user)
             ->get($verificationUrl)
             ->assertForbidden();
         $user->refresh();
@@ -262,7 +262,7 @@ class EmailVerificationTest extends TestCase
             $verificationUrl,
         );
 
-        $this->actingAs($user)
+        $this->actingAsWithValidSession($user)
             ->get($invalidUrl)
             ->assertForbidden();
         $user->refresh();
@@ -291,7 +291,7 @@ class EmailVerificationTest extends TestCase
                 'hash' => sha1($firstUser->email),
             ],
         );
-        $this->actingAs($secondUser)
+        $this->actingAsWithValidSession($secondUser)
             ->get($verificationUrl)
             ->assertForbidden();
         $firstUser->refresh();
@@ -338,7 +338,7 @@ class EmailVerificationTest extends TestCase
                     'is_active' => true,
                 ]);
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         for ($i = 0; $i < 6; $i++) {
             $this->post(route('verification.send'))

@@ -27,7 +27,7 @@ class UserAccessTest extends TestCase
                 'role' => UserRole::Admin,
                 'is_active' => true,
             ]);
-        $this->actingAs($user)
+        $this->actingAsWithValidSession($user)
             ->get(route('users.create'))
             ->assertRedirect(route('verification.notice'));
     }
@@ -41,7 +41,7 @@ class UserAccessTest extends TestCase
                     'is_active' => true,
                     'email_verified_at' => now(),
                 ]);
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $this->get(route('users.create'))
             ->assertForbidden();
     }
@@ -55,7 +55,7 @@ class UserAccessTest extends TestCase
                     'is_active' => true,
                     'email_verified_at' => now(),
                 ]);
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $this->get(route('users.create'))
             ->assertForbidden();
     }
@@ -69,9 +69,9 @@ class UserAccessTest extends TestCase
                     'is_active' => false,
                     'email_verified_at' => now(),
                 ]);
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $this->get(route('users.create'))
-            ->assertForbidden();
+            ->assertRedirect(route('login'));
     }
 
     public function test_active_verified_administrator_can_access_user_creation_page(): void
@@ -83,7 +83,7 @@ class UserAccessTest extends TestCase
                     'is_active' => true,
                     'email_verified_at' => now(),
                 ]);
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $this->get(route('users.create'))
             ->assertOk()
             ->assertSee('Create user');
@@ -98,7 +98,7 @@ class UserAccessTest extends TestCase
                     'is_active' => true,
                     'email_verified_at' => now(),
                 ]);
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $this->get(route('users.index'))
             ->assertOk()
             ->assertSee('Users');
@@ -121,7 +121,7 @@ class UserAccessTest extends TestCase
                     'is_active' => true,
                 ]);
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $this->get(route('users.index'))
             ->assertRedirect(route('verification.notice'));
     }
@@ -138,9 +138,21 @@ class UserAccessTest extends TestCase
                     'is_active' => $isActive,
                     'email_verified_at' => now(),
                 ]);
-        $this->actingAs($user);
-        $this->get(route('users.index'))
-            ->assertForbidden();
+        $this->actingAsWithValidSession($user);
+
+        $response = $this->get(route('users.index'));
+
+        if (! $isActive) {
+            $response->assertRedirect(route('login'));
+
+            $this->assertGuest();
+
+            return;
+        }
+
+        $response->assertForbidden();
+
+        $this->assertAuthenticatedAs($user);
     }
 
     public static function unauthorizedDirectoryUsers(): array

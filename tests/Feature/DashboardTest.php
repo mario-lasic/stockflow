@@ -19,7 +19,7 @@ class DashboardTest extends TestCase
     public function test_authenticated_users_can_visit_the_dashboard(): void
     {
         $user = User::factory()->create();
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         $response = $this->get(route('dashboard'));
         $response->assertOk()->assertSeeText('Welcome to StockFlow');
@@ -28,7 +28,7 @@ class DashboardTest extends TestCase
     public function test_unverified_user_is_redirected_to_email_verification(): void
     {
         $user = User::factory()->unverified()->create();
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         $response = $this->get(route('dashboard'));
         $response->assertRedirect(route('verification.notice'));

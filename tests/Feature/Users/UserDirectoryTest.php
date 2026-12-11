@@ -41,7 +41,7 @@ class UserDirectoryTest extends TestCase
                     'role' => UserRole::Operator,
                 ]);
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
         $response = $this->get(route('users.index'));
         $response->assertOk();
         $response->assertSee([$manager->name, $manager->email]);
@@ -62,7 +62,7 @@ class UserDirectoryTest extends TestCase
                     'email_verified_at' => $isVerified ? now() : null,
                 ]);
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         Livewire::test('pages::users.index')
             ->assertForbidden();
     }
@@ -102,7 +102,7 @@ class UserDirectoryTest extends TestCase
                     'email_verified_at' => $isVerified ? now() : null,
                 ]);
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         $response = Livewire::test('pages::users.index');
 
@@ -194,7 +194,7 @@ class UserDirectoryTest extends TestCase
 
         $this->assertDatabaseCount('users', 21);
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         $response = Livewire::test('pages::users.index');
 
@@ -252,7 +252,7 @@ class UserDirectoryTest extends TestCase
                     'name' => 'Daniel Brown',
                 ]);
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         $response = Livewire::test('pages::users.index');
 
@@ -314,7 +314,7 @@ class UserDirectoryTest extends TestCase
             $expectedOrder[] = "user-{$user->id}";
         }
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         $extractUserRows = function (string $html): array {
             $document = new DOMDocument;
@@ -381,7 +381,7 @@ class UserDirectoryTest extends TestCase
             'email_verified_at' => now(),
         ]);
 
-        $this->actingAs($administrator);
+        $this->actingAsWithValidSession($administrator);
 
         if ($status !== null) {
             $this->withSession([

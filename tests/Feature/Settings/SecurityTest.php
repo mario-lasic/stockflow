@@ -24,7 +24,7 @@ class SecurityTest extends TestCase
             User::factory()
                 ->create();
 
-        $response = $this->actingAs($user)
+        $response = $this->actingAsWithValidSession($user)
             ->withSession(['auth.password_confirmed_at' => time()])
             ->get(route('security.edit'));
 
@@ -37,7 +37,7 @@ class SecurityTest extends TestCase
             User::factory()
                 ->create();
 
-        $response = $this->actingAs($user)
+        $response = $this->actingAsWithValidSession($user)
             ->get(route('security.edit'));
 
         $response->assertRedirect(route('password.confirm'));
@@ -51,7 +51,7 @@ class SecurityTest extends TestCase
             User::factory()
                 ->create();
 
-        $this->actingAs($user)
+        $this->actingAsWithValidSession($user)
             ->withSession(['auth.password_confirmed_at' => time()])
             ->get(route('security.edit'))
             ->assertOk()
@@ -69,7 +69,7 @@ class SecurityTest extends TestCase
                     'password' => Hash::make('password'),
                 ]);
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         $response = Livewire::test('pages::settings.security')
             ->set('current_password', 'password')
@@ -93,7 +93,7 @@ class SecurityTest extends TestCase
                     'password' => Hash::make('password'),
                 ]);
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         $response = Livewire::test('pages::settings.security')
             ->set('current_password', 'wrong-password')
@@ -125,7 +125,7 @@ class SecurityTest extends TestCase
         $this->assertDatabaseHas('password_reset_tokens', [
             'email' => $user->email,
         ]);
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         $response =
             Livewire::test('pages::settings.security')
@@ -162,7 +162,7 @@ class SecurityTest extends TestCase
         $this->assertDatabaseHas('password_reset_tokens', [
             'email' => $user->email,
         ]);
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         Livewire::test('pages::settings.security')
             ->set('current_password', $currentPassword)
@@ -195,7 +195,7 @@ class SecurityTest extends TestCase
 
         $originalPasswordHash = $user->password;
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         $component =
             Livewire::test('pages::settings.security')
@@ -233,7 +233,7 @@ class SecurityTest extends TestCase
             User::factory()
                 ->unverified()
                 ->create();
-        $this->actingAs($user)
+        $this->actingAsWithValidSession($user)
             ->withSession([
                 'auth.password_confirmed_at' => time(),
             ]);

@@ -17,7 +17,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_profile_page_is_displayed(): void
     {
-        $this->actingAs($user =
+        $this->actingAsWithValidSession($user =
             User::factory()
                 ->create());
         $this->get(route('profile.edit'))
@@ -30,7 +30,7 @@ class ProfileUpdateTest extends TestCase
             User::factory()
                 ->create();
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         $response = Livewire::test('pages::settings.profile')
             ->set('name', 'Test User')
@@ -54,7 +54,7 @@ class ProfileUpdateTest extends TestCase
             User::factory()
                 ->create();
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         Livewire::test('pages::settings.profile')
             ->set('name', 'Test User')
@@ -80,7 +80,7 @@ class ProfileUpdateTest extends TestCase
         User::factory()
             ->create(['email' => 'taken@example.com']);
 
-        $this->actingAs(User::factory()
+        $this->actingAsWithValidSession(User::factory()
             ->create());
 
         Livewire::test('pages::settings.profile')
@@ -97,7 +97,7 @@ class ProfileUpdateTest extends TestCase
             User::factory()
                 ->create();
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         $response = Livewire::test('pages::settings.profile')
             ->set('name', 'Test User')
@@ -118,7 +118,7 @@ class ProfileUpdateTest extends TestCase
                 ]);
 
         $response =
-            $this->actingAs($user)
+            $this->actingAsWithValidSession($user)
                 ->get(route('profile.edit'));
 
         $response->assertOk();
@@ -154,7 +154,7 @@ class ProfileUpdateTest extends TestCase
             User::factory()
                 ->unverified()
                 ->create();
-        $this->actingAs($user)
+        $this->actingAsWithValidSession($user)
             ->get(route('profile.edit'))
             ->assertRedirect(route('verification.notice'));
     }
@@ -172,7 +172,7 @@ class ProfileUpdateTest extends TestCase
         $newName = 'Updated User';
         $newEmail = 'updated@example.com';
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $response = Livewire::test('pages::settings.profile')
             ->set('email', $newEmail)
             ->set('name', $newName)
@@ -206,7 +206,7 @@ class ProfileUpdateTest extends TestCase
         $newName = 'Updated Name';
         $newEmail = 'updated@example.com';
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $response = Livewire::test('pages::settings.profile')
             ->set('name', $newName)
             ->set('email', $newEmail)
@@ -241,7 +241,7 @@ class ProfileUpdateTest extends TestCase
         $newName = 'Updated Name';
         $newEmail = 'updated@example.com';
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $response = Livewire::test('pages::settings.profile')
             ->set('name', $newName)
             ->set('email', $newEmail)
@@ -274,7 +274,7 @@ class ProfileUpdateTest extends TestCase
         $newName = 'Updated Name';
         $submittedEmail = ' Operator@Example.com ';
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         $response = Livewire::test('pages::settings.profile')
             ->set('name', $newName)
@@ -309,7 +309,7 @@ class ProfileUpdateTest extends TestCase
         $broker = Password::broker();
         $token = $broker->createToken($user);
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $this->assertTrue($broker->tokenExists($user, $token));
         $this->assertDatabaseHas('password_reset_tokens', [
             'email' => $user->email,
@@ -343,7 +343,7 @@ class ProfileUpdateTest extends TestCase
         $originalEmail = $user->email;
         $newEmail = 'updated@example.com';
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
         $component = Livewire::test('pages::settings.profile')
             ->set('name', $newName)
             ->set('email', $newEmail)
@@ -367,7 +367,7 @@ class ProfileUpdateTest extends TestCase
 
         $originalVerifiedAt = $user->email_verified_at;
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         Livewire::test('pages::settings.profile')
             ->set('name', 'Updated Name')
@@ -403,7 +403,7 @@ class ProfileUpdateTest extends TestCase
             'role' => UserRole::Admin,
         ]);
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         Livewire::test('pages::settings.profile')
             ->set('email', 'updated@example.com')
@@ -432,7 +432,7 @@ class ProfileUpdateTest extends TestCase
             'role' => UserRole::Admin,
         ]);
 
-        $this->actingAs($user);
+        $this->actingAsWithValidSession($user);
 
         $component = Livewire::test('pages::settings.profile')
             ->set('email', 'updated@example.com')

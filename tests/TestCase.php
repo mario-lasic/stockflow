@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Features;
@@ -73,5 +74,14 @@ abstract class TestCase extends BaseTestCase
                 "Unsafe database user '{$identity->db_user}'. Expected 'stockflow_test'."
             );
         }
+    }
+
+    protected function actingAsWithValidSession(User $user): static
+    {
+        $this->actingAs($user, 'web');
+
+        return $this->withSession([
+            'auth.session_version' => $user->session_version,
+        ]);
     }
 }
