@@ -66,4 +66,9 @@ class UserPolicy
     {
         return $user->isEligibleAdministrator();
     }
+
+    public function changeRole(User $user): bool
+    {
+        return $user->isEligibleAdministrator();
+    }
 }

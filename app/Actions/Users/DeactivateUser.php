@@ -2,8 +2,8 @@
 
 namespace App\Actions\Users;
 
-use App\Exceptions\Users\LastEligibleAdministratorException;
 use App\Models\User;
+use App\Support\AdministratorContinuityGuard;
 use App\Support\Locks\AdministratorContinuityLock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -24,19 +24,9 @@ class DeactivateUser
             Gate::forUser($actor)
                 ->authorize('deactivate', User::class);
 
-            if ($target->isEligibleAdministrator()) {
-                $hasAnotherEligibleAdministrator =
-                    User::query()
-                        ->eligibleAdministrators()
-                        ->whereKeyNot($target->id)
-                        ->exists();
-                if (! $hasAnotherEligibleAdministrator) {
-                    throw new LastEligibleAdministratorException;
-                }
-            }
+            AdministratorContinuityGuard::ensureCanRemove($target);
 
             $target->is_active = false;
-
             $target->save();
         });
     }
