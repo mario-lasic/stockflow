@@ -10,9 +10,6 @@ use Illuminate\Support\Facades\Gate;
 
 class DeactivateUser
 {
-    /**
-     * @throws \Throwable
-     */
     public function handle(
         User $actor,
         User $target,
@@ -24,9 +21,14 @@ class DeactivateUser
             Gate::forUser($actor)
                 ->authorize('deactivate', User::class);
 
+            if (! $target->is_active) {
+                return;
+            }
+
             AdministratorContinuityGuard::ensureCanRemove($target);
 
             $target->is_active = false;
+            $target->session_version = $target->session_version + 1;
             $target->save();
         });
     }
