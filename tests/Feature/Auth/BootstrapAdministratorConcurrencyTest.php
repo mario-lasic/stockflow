@@ -8,7 +8,8 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use JsonException;
 use RuntimeException;
-use Symfony\Component\Process\Process;
+use Tests\Support\Concurrency\AdvisoryLockBarrier;
+use Tests\Support\Concurrency\WorkerProcess;
 use Tests\TestCase;
 
 class BootstrapAdministratorConcurrencyTest extends TestCase
@@ -129,18 +130,10 @@ class BootstrapAdministratorConcurrencyTest extends TestCase
      */
     public function test_worker_connects_to_testing_database(): void
     {
-        $process = new Process(
-            [
-                PHP_BINARY,
-                base_path('tests/Support/Workers/bootstrap-administrator.php'),
-            ],
-            base_path(),
-            [
-                'APP_ENV' => 'testing',
-            ],
+        $process = WorkerProcess::create(
+            'bootstrap-administrator.php',
+            timeout: 10,
         );
-
-        $process->setTimeout(10);
 
         $process->mustRun();
         $data = json_decode(
@@ -162,27 +155,16 @@ class BootstrapAdministratorConcurrencyTest extends TestCase
         $firstEmail = 'admin-a@example.com';
         $secondEmail = 'admin-b@example.com';
 
-        $createProcess = static function (string $email): Process {
-            $process = new Process(
-                [
-                    PHP_BINARY,
-                    base_path('tests/Support/Workers/bootstrap-administrator.php'),
-                    'bootstrap',
-                    $email,
-                ],
-                base_path(),
-                [
-                    'APP_ENV' => 'testing',
-                ],
-            );
-
-            $process->setTimeout(10);
-
-            return $process;
-        };
-
-        $firstProcess = $createProcess($firstEmail);
-        $secondProcess = $createProcess($secondEmail);
+        $firstProcess = WorkerProcess::create(
+            'bootstrap-administrator.php',
+            ['bootstrap', $firstEmail],
+            timeout: 10,
+        );
+        $secondProcess = WorkerProcess::create(
+            'bootstrap-administrator.php',
+            ['bootstrap', $secondEmail],
+            timeout: 10,
+        );
 
         $this->assertDatabaseCount('users', 0);
         $firstExitCode = $firstProcess->run();
@@ -223,22 +205,12 @@ class BootstrapAdministratorConcurrencyTest extends TestCase
 
         $action = new BootstrapAdministrator;
 
-        $parentPid = DB::scalar('SELECT pg_backend_pid()');
+        $parentPid = (int) DB::scalar('SELECT pg_backend_pid()', useReadPdo: false);
 
-        $secondProcess = new Process(
-            [
-                PHP_BINARY,
-                base_path('tests/Support/Workers/bootstrap-administrator.php'),
-                'bootstrap',
-                $secondEmail,
-            ],
-            base_path(),
-            [
-                'APP_ENV' => 'testing',
-            ],
+        $secondProcess = WorkerProcess::create(
+            'bootstrap-administrator.php',
+            ['bootstrap', $secondEmail],
         );
-
-        $secondProcess->setTimeout(20);
 
         User::created(function (User $user) use (
             $secondProcess,
@@ -246,7 +218,11 @@ class BootstrapAdministratorConcurrencyTest extends TestCase
         ): void {
             $secondProcess->start();
 
-            $this->waitForBootstrapLock($secondProcess, $parentPid);
+            AdvisoryLockBarrier::waitForBlockedWorker(
+                $secondProcess,
+                blockingPid: $parentPid,
+                lockKey: 1001,
+            );
         });
 
         config([
@@ -294,52 +270,5 @@ class BootstrapAdministratorConcurrencyTest extends TestCase
                 $secondProcess->stop(0);
             }
         }
-    }
-
-    private function waitForBootstrapLock(
-        Process $process,
-        int $parentPid,
-    ): void {
-        $deadline = hrtime(true) + 10_000_000_000;
-
-        while (hrtime(true) < $deadline) {
-            if (! $process->isRunning()) {
-                $this->fail(
-                    'Worker terminated before waiting for the bootstrap lock.'
-                );
-            }
-
-            if (preg_match(
-                '/^BOOTSTRAP_BACKEND_PID=(\d+)\r?$/m',
-                $process->getErrorOutput(),
-                $matches,
-            ) === 1) {
-                $workerPid = (int) $matches[1];
-
-                $waiting = DB::scalar(
-                    "SELECT EXISTS (
-                    SELECT 1
-                    FROM pg_locks
-                    WHERE pid = ?
-                      AND locktype = 'advisory'
-                      AND classid = 0
-                      AND objid = 1001
-                      AND objsubid = 1
-                      AND NOT granted
-                      AND CAST(? AS integer) = ANY(pg_blocking_pids(pid))
-                )",
-                    [$workerPid, $parentPid],
-                    useReadPdo: false,
-                );
-
-                if ($waiting === true) {
-                    return;
-                }
-            }
-
-            usleep(50_000);
-        }
-
-        $this->fail('Worker did not wait for the bootstrap lock.');
     }
 }
