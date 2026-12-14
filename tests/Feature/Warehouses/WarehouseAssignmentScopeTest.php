@@ -222,6 +222,4 @@ class WarehouseAssignmentScopeTest extends TestCase
                 ->all(),
         );
     }
-
-
 }

@@ -210,6 +210,9 @@ class WarehouseDirectoryTest extends TestCase
                 'inactive admin' => [UserRole::Admin, false, true],
                 'unverified admin' => [UserRole::Admin, true, false],
             ] as $label => [$role, $active, $verified]) {
+                if ($page === 'index' && $active && $verified) {
+                    continue;
+                }
                 $cases[$page.' '.$label] = [$page, $role, $active, $verified];
             }
         }
@@ -237,14 +240,14 @@ class WarehouseDirectoryTest extends TestCase
     }
 
     #[DataProvider('directoryPages')]
-    public function test_manager_cannot_open_warehouse_management_route(string $page): void
+    public function test_manager_can_read_directory_but_cannot_open_management_forms(string $page): void
     {
         $actor = User::factory()->create(['role' => UserRole::Manager]);
         $warehouse = Warehouse::factory()->create();
         $this->actingAsWithValidSession($actor);
         $parameters = $page === 'edit' ? [$warehouse] : [];
 
-        $this->get(route('warehouses.'.$page, $parameters))->assertForbidden();
+        $this->get(route('warehouses.'.$page, $parameters))->assertStatus($page === 'index' ? 200 : 403);
     }
 
     public function test_manager_cannot_see_warehouse_administration_navigation(): void

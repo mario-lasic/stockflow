@@ -254,6 +254,9 @@ new #[Title('Users')] class extends Component {
                             <details>
                                 <summary class="cursor-pointer font-medium">{{ __('Manage access') }}</summary>
                                 <div class="mt-2 flex flex-col items-start gap-2">
+                                    @can('assignWarehouses', $user)
+                                        <a class="underline" href="{{ route('users.warehouses', ['userId' => $user->id]) }}" wire:navigate>{{ __('Warehouse assignments') }}</a>
+                                    @endcan
                                     @foreach (\App\Enums\UserRole::cases() as $role)
                                         @if ($role !== $user->role)
                                             <button type="button" class="underline" wire:click="changeUserRole({{ $user->id }}, '{{ $role->value }}')" wire:confirm="{{ __('Change the role for :name?', ['name' => $user->name]) }}">

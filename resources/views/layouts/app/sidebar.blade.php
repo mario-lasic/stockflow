@@ -22,9 +22,22 @@
             >
                 {{ __('Dashboard') }}
             </flux:sidebar.item>
+            @can('viewAny', \App\Models\Warehouse::class)
+                @cannot('manage', \App\Models\Warehouse::class)
+                    <flux:sidebar.item
+                        icon="building-office-2"
+                        :href="route('warehouses.index')"
+                        :current="request()->routeIs('warehouses.*')"
+                        data-test="assigned-warehouses-link"
+                        wire:navigate
+                    >
+                        {{ __('Warehouses') }}
+                    </flux:sidebar.item>
+                @endcannot
+            @endcan
         </flux:sidebar.group>
 
-        @if (auth()->user()->can('viewAny', \App\Models\User::class) || auth()->user()->can('viewAny', \App\Models\Warehouse::class))
+        @if (auth()->user()->can('viewAny', \App\Models\User::class) || auth()->user()->can('manage', \App\Models\Warehouse::class))
             <flux:sidebar.group :heading="__('Administration')" class="grid">
                 @can('viewAny', \App\Models\User::class)
                     <flux:sidebar.item
@@ -38,7 +51,7 @@
                     </flux:sidebar.item>
                 @endcan
 
-                @can('viewAny', \App\Models\Warehouse::class)
+                @can('manage', \App\Models\Warehouse::class)
                     <flux:sidebar.item
                         icon="building-office-2"
                         :href="route('warehouses.index')"

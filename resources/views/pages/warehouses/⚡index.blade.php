@@ -25,9 +25,24 @@ new #[Title('Warehouses')] class extends Component {
     {
         Gate::authorize('viewAny', Warehouse::class);
 
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 403);
+
         return Warehouse::query()
+            ->visibleTo($actor)
             ->orderBy('code')
             ->paginate(perPage: 15);
+    }
+
+    public function selectWarehouse(int $id): void
+    {
+        Gate::authorize('viewAny', Warehouse::class);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 403);
+
+        $warehouse = Warehouse::query()->visibleTo($actor)->findOrFail($id);
+
+        $this->redirectRoute('warehouses.show', ['warehouseId' => $warehouse->id]);
     }
 
     public function deactivateWarehouse(int $id): void
@@ -42,12 +57,12 @@ new #[Title('Warehouses')] class extends Component {
 
     private function changeStatus(int $id, bool $activate): void
     {
-        Gate::authorize('viewAny', Warehouse::class);
+        Gate::authorize('manage', Warehouse::class);
 
         $actor = Auth::user();
         abort_unless($actor instanceof User, 403);
 
-        $warehouse = Warehouse::query()->findOrFail($id);
+        $warehouse = Warehouse::query()->visibleTo($actor)->findOrFail($id);
 
         if ($activate) {
             app(ReactivateWarehouse::class)->handle($actor, $warehouse);
@@ -68,7 +83,7 @@ new #[Title('Warehouses')] class extends Component {
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl" level="1">{{ __('Warehouses') }}</flux:heading>
-            <flux:subheading>{{ __('Manage warehouses and their operating status.') }}</flux:subheading>
+            <flux:subheading>{{ __('View warehouses available to your account.') }}</flux:subheading>
         </div>
 
         @can('create', \App\Models\Warehouse::class)
@@ -121,6 +136,7 @@ new #[Title('Warehouses')] class extends Component {
                             </td>
                             <td class="px-4 py-4 sm:px-6">
                                 <div class="flex items-center justify-end gap-2 whitespace-nowrap">
+                                    <flux:button size="sm" variant="ghost" data-test="view-warehouse-{{ $warehouse->id }}" wire:click="selectWarehouse({{ $warehouse->id }})">{{ __('View') }}</flux:button>
                                     @can('update', $warehouse)
                                         <flux:button size="sm" variant="ghost" :href="route('warehouses.edit', $warehouse)" wire:navigate>{{ __('Edit') }}</flux:button>
                                     @endcan
@@ -141,7 +157,11 @@ new #[Title('Warehouses')] class extends Component {
                             <td colspan="5" class="px-6 py-12 text-center">
                                 <flux:icon.building-office-2 class="mx-auto mb-3 size-8 text-zinc-400"/>
                                 <flux:heading>{{ __('No warehouses found') }}</flux:heading>
-                                <flux:subheading>{{ __('Create a warehouse to get started.') }}</flux:subheading>
+                                @can('create', \App\Models\Warehouse::class)
+                                    <flux:subheading>{{ __('Create a warehouse to get started.') }}</flux:subheading>
+                                @else
+                                    <flux:subheading>{{ __('No warehouses are assigned to your account.') }}</flux:subheading>
+                                @endcan
                             </td>
                         </tr>
                     @endforelse

@@ -12,7 +12,19 @@ class WarehousePolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isEligibleAdministrator();
+        return User::query()
+            ->whereKey($user->getKey())
+            ->where('is_active', true)
+            ->whereNotNull('email_verified_at')
+            ->exists();
+    }
+
+    public function manage(User $user): bool
+    {
+        return User::query()
+            ->eligibleAdministrators()
+            ->whereKey($user->getKey())
+            ->exists();
     }
 
     /**
