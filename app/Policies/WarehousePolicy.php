@@ -20,7 +20,9 @@ class WarehousePolicy
      */
     public function view(User $user, Warehouse $warehouse): bool
     {
-        return $user->isEligibleAdministrator();
+        return $warehouse->visibleTo($user)
+            ->whereKey($warehouse->getKey())
+            ->exists();
     }
 
     /**
