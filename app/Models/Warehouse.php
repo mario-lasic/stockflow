@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Enums\UserRole;
 use Carbon\CarbonImmutable;
 use Database\Factories\WarehouseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * @property int $id
@@ -44,5 +48,37 @@ class Warehouse extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * @return BelongsToMany<User, $this>
+     */
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class);
+    }
+
+    /**
+     * @param  Builder<Warehouse>  $query
+     */
+    #[Scope]
+    protected function visibleTo(Builder $query, User $actor): void
+    {
+        $query->where(function (Builder $query) use ($actor): void {
+            $query
+                ->whereExists(
+                    User::query()
+                        ->eligibleAdministrators()
+                        ->whereKey($actor->getKey())
+                        ->select('users.id')
+                )
+                ->orWhereHas('users', function (Builder $users) use ($actor): void {
+                    $users
+                        ->whereKey($actor->getKey())
+                        ->whereIn('users.role', [UserRole::Manager, UserRole::Operator])
+                        ->where('users.is_active', true)
+                        ->whereNotNull('users.email_verified_at');
+                });
+        });
     }
 }
