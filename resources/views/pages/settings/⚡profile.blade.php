@@ -1,18 +1,16 @@
 <?php
 
-use App\Concerns\ProfileValidationRules;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Str;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use App\Actions\Users\UpdateUserProfile;
+use App\Exceptions\Users\LastEligibleAdministratorException;
 
 new #[Title('Profile settings')] class extends Component {
     public string $name = '';
     public string $email = '';
+    public string $current_password = '';
 
     /**
      * Mount the component.
@@ -26,57 +24,47 @@ new #[Title('Profile settings')] class extends Component {
     /**
      * Update the profile information for the currently authenticated user.
      */
+
     public function updateProfileInformation(): void
     {
         $user = Auth::user();
+        $action = app(UpdateUserProfile::class);
 
-        if (config('fortify.lowercase_usernames')) {
-            $this->email = Str::lower($this->email);
+        try {
+            $updatedUser = $action->handle(
+                $user,
+                $this->name,
+                $this->email,
+                $this->current_password,
+            );
+        } catch (LastEligibleAdministratorException) {
+            $this->addError(
+                'email',
+                __('You cannot change your email address because you are the last eligible administrator.'),
+            );
+
+            return;
+        } finally {
+            $this->reset('current_password');
         }
 
-        $validated = $this->validate(ProfileValidationRules::profileRules($user->id));
+        $this->name = $updatedUser->name;
+        $this->email = $updatedUser->email;
 
-        $user->fill($validated);
+        $this->resetValidation();
 
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
-
-        Flux::toast(variant: 'success', text: __('Profile updated.'));
-    }
-
-    /**
-     * Send an email verification notification to the current user.
-     */
-    public function resendVerificationNotification(): void
-    {
-        $user = Auth::user();
-
-        if ($user->hasVerifiedEmail()) {
-            $this->redirectIntended(default: route('dashboard', absolute: false));
+        if ($updatedUser->wasChanged('email')) {
+            $this->redirectRoute('verification.notice');
 
             return;
         }
 
-        $user->sendEmailVerificationNotification();
-
-        Session::flash('status', 'verification-link-sent');
+        Flux::toast(
+            variant: 'success',
+            text: __('Profile updated.'),
+        );
     }
 
-    #[Computed]
-    public function hasUnverifiedEmail(): bool
-    {
-        return Auth::user() instanceof MustVerifyEmail && ! Auth::user()->hasVerifiedEmail();
-    }
-
-    #[Computed]
-    public function showDeleteUser(): bool
-    {
-        return ! Auth::user() instanceof MustVerifyEmail
-            || (Auth::user() instanceof MustVerifyEmail && Auth::user()->hasVerifiedEmail());
-    }
 }; ?>
 
 <section class="w-full">
@@ -84,44 +72,71 @@ new #[Title('Profile settings')] class extends Component {
 
     <flux:heading level="2" class="sr-only">{{ __('Profile settings') }}</flux:heading>
 
-    <x-pages::settings.layout :heading="__('Profile')" :subheading="__('Update your name and email address')">
-        <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
-            <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
+    <x-pages::settings.layout :heading="__('Profile')"
+                              :subheading="__('Manage your personal information and email address.')">
+        <form wire:submit="updateProfileInformation"
+              class="w-full max-w-2xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-4 sm:p-6 space-y-6">
+            @php($authUser = auth()->user())
+            <div class="flex items-center gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-700">
+                <flux:avatar circle :initials="$authUser->initials()" size="lg"/>
 
-            <div>
-                <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                <div class="min-w-0 flex-1">
+                    <flux:heading size="lg" class="truncate">{{ $authUser->name }}</flux:heading>
 
-                @if ($this->hasUnverifiedEmail)
-                    <div>
-                        <flux:text class="mt-4">
-                            {{ __('Your email address is unverified.') }}
+                    <flux:text class="truncate">{{ $authUser->email }}</flux:text>
 
-                            <flux:link class="text-sm cursor-pointer" wire:click.prevent="resendVerificationNotification">
-                                {{ __('Click here to re-send the verification email.') }}
-                            </flux:link>
-                        </flux:text>
-
-                        @if (session('status') === 'verification-link-sent')
-                            <flux:text class="mt-2 font-medium !dark:text-green-400 !text-green-600">
-                                {{ __('A new verification link has been sent to your email address.') }}
-                            </flux:text>
-                        @endif
-                    </div>
-                @endif
-            </div>
-
-            <div class="flex items-center gap-4">
-                <div class="flex items-center justify-end">
-                    <flux:button variant="primary" type="submit" class="w-full" data-test="update-profile-button">
-                        {{ __('Save') }}
-                    </flux:button>
+                    <flux:text size="sm" class="mt-1">
+                        {{ \Illuminate\Support\Str::headline($authUser->role->value) }}
+                    </flux:text>
                 </div>
 
+                <div class="ml-auto shrink-0 self-center">
+                    @if ($authUser->hasVerifiedEmail())
+                        <flux:badge color="green" size="sm" icon="check-circle">{{ __('Verified') }}</flux:badge>
+                    @else
+                        <flux:badge color="amber" size="sm"
+                                    icon="exclamation-circle">{{ __('Unverified') }}</flux:badge>
+                    @endif
+                </div>
+            </div>
+            <flux:heading size="lg" level="3">
+                {{ __('Personal information') }}
+            </flux:heading>
+
+            <div>
+                <flux:input wire:model="name" :label="__('Name')" type="text" required autocomplete="name"/>
+            </div>
+
+
+            <flux:input
+                wire:model="email"
+                :label="__('Email address')"
+                type="email"
+                required
+                autocomplete="email"
+                :description="__('Changing your email address requires re-verification.')"
+            />
+
+            <div>
+                <flux:input
+                    wire:model="current_password"
+                    :label="__('Current password')"
+                    type="password"
+                    autocomplete="current-password"
+                    :description="__('Required only when changing your email address.')"
+                    viewable
+                />
+            </div>
+
+            <div class="flex justify-end border-t border-zinc-200 pt-6 dark:border-zinc-700">
+                <flux:button
+                    variant="primary"
+                    type="submit"
+                    data-test="update-profile-button"
+                >
+                    {{ __('Save changes') }}
+                </flux:button>
             </div>
         </form>
-
-        @if ($this->showDeleteUser)
-            <livewire:pages::settings.delete-user-form />
-        @endif
     </x-pages::settings.layout>
 </section>
