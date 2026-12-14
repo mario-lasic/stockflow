@@ -22,21 +22,48 @@
             >
                 {{ __('Dashboard') }}
             </flux:sidebar.item>
+            @can('viewAny', \App\Models\Warehouse::class)
+                @cannot('manage', \App\Models\Warehouse::class)
+                    <flux:sidebar.item
+                        icon="building-office-2"
+                        :href="route('warehouses.index')"
+                        :current="request()->routeIs('warehouses.*')"
+                        data-test="assigned-warehouses-link"
+                        wire:navigate
+                    >
+                        {{ __('Warehouses') }}
+                    </flux:sidebar.item>
+                @endcannot
+            @endcan
         </flux:sidebar.group>
 
-        @can('viewAny', \App\Models\User::class)
+        @if (auth()->user()->can('viewAny', \App\Models\User::class) || auth()->user()->can('manage', \App\Models\Warehouse::class))
             <flux:sidebar.group :heading="__('Administration')" class="grid">
-                <flux:sidebar.item
-                    icon="users"
-                    :href="route('users.index')"
-                    :current="request()->routeIs('users.*')"
-                    data-test="administration-users-link"
-                    wire:navigate
-                >
-                    {{ __('Users') }}
-                </flux:sidebar.item>
+                @can('viewAny', \App\Models\User::class)
+                    <flux:sidebar.item
+                        icon="users"
+                        :href="route('users.index')"
+                        :current="request()->routeIs('users.*')"
+                        data-test="administration-users-link"
+                        wire:navigate
+                    >
+                        {{ __('Users') }}
+                    </flux:sidebar.item>
+                @endcan
+
+                @can('manage', \App\Models\Warehouse::class)
+                    <flux:sidebar.item
+                        icon="building-office-2"
+                        :href="route('warehouses.index')"
+                        :current="request()->routeIs('warehouses.*')"
+                        data-test="administration-warehouses-link"
+                        wire:navigate
+                    >
+                        {{ __('Warehouses') }}
+                    </flux:sidebar.item>
+                @endcan
             </flux:sidebar.group>
-        @endcan
+        @endif
     </flux:sidebar.nav>
 
 

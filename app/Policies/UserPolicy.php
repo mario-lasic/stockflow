@@ -76,4 +76,14 @@ class UserPolicy
     {
         return $user->isEligibleAdministrator();
     }
+
+    public function assignWarehouses(
+        User $user,
+        User $target,
+    ): bool {
+        return User::query()
+            ->eligibleAdministrators()
+            ->whereKey($user->getKey())
+            ->exists();
+    }
 }
