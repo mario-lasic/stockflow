@@ -15,6 +15,40 @@ class UserDirectoryTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_administrator_can_manage_access_from_directory(): void
+    {
+        $actor = User::factory()->create(['role' => UserRole::Admin]);
+        $target = User::factory()->create();
+        $this->actingAsWithValidSession($actor);
+        $directory = Livewire::test('pages::users.index');
+        $directory->call('changeUserRole', $target->id, 'manager')->assertHasNoErrors();
+        $this->assertSame(UserRole::Manager, $target->refresh()->role);
+        $directory->call('deactivateUser', $target->id)->assertHasNoErrors();
+        $this->assertFalse($target->refresh()->is_active);
+        $directory->call('reactivateUser', $target->id)->assertHasNoErrors();
+        $this->assertTrue($target->refresh()->is_active);
+    }
+
+    public function test_directory_preserves_the_last_administrator(): void
+    {
+        $actor = User::factory()->create(['role' => UserRole::Admin]);
+        $this->actingAsWithValidSession($actor);
+        $directory = Livewire::test('pages::users.index');
+        $directory->call('deactivateUser', $actor->id)->assertHasErrors('account');
+        $directory->call('changeUserRole', $actor->id, 'operator')->assertHasErrors('account');
+        $this->assertTrue($actor->refresh()->isEligibleAdministrator());
+    }
+
+    public function test_directory_rejects_an_invalid_role(): void
+    {
+        $actor = User::factory()->create(['role' => UserRole::Admin]);
+        $target = User::factory()->create();
+        $this->actingAsWithValidSession($actor);
+        Livewire::test('pages::users.index')
+            ->call('changeUserRole', $target->id, 'owner')->assertHasErrors('account');
+        $this->assertSame(UserRole::Operator, $target->refresh()->role);
+    }
+
     public function test_administrator_can_view_registered_users(): void
     {
         $administrator =

@@ -1,5 +1,12 @@
 <?php
 
+use App\Actions\Users\ChangeUserRole;
+use App\Actions\Users\DeactivateUser;
+use App\Actions\Users\ReactivateUser;
+use App\Enums\UserRole;
+use App\Exceptions\Users\LastEligibleAdministratorException;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
@@ -10,6 +17,51 @@ use Livewire\WithPagination;
 
 new #[Title('Users')] class extends Component {
     use WithPagination;
+
+    public function deactivateUser(int $id): void
+    {
+        $this->updateAccount($id, fn (User $actor, User $target) => app(DeactivateUser::class)->handle($actor, $target));
+    }
+
+    public function reactivateUser(int $id): void
+    {
+        $this->updateAccount($id, fn (User $actor, User $target) => app(ReactivateUser::class)->handle($actor, $target));
+    }
+
+    public function changeUserRole(int $id, string $role): void
+    {
+        $this->updateAccount($id, function (User $actor, User $target) use ($role): void {
+            $selectedRole = UserRole::tryFrom($role);
+            if ($selectedRole === null) {
+                throw ValidationException::withMessages(['account' => 'The selected role is invalid.']);
+            }
+
+            app(ChangeUserRole::class)->handle($actor, $target, $selectedRole);
+        });
+    }
+
+    private function updateAccount(int $id, Closure $change): void
+    {
+        Gate::authorize('viewAny', User::class);
+        $actor = Auth::user();
+        $target = User::query()->findOrFail($id);
+        $this->resetErrorBag('account');
+
+        try {
+            $change($actor, $target);
+        } catch (LastEligibleAdministratorException) {
+            $this->addError('account', 'At least one active, verified administrator must remain.');
+            return;
+        }
+
+        if ($actor->is($target) && ! $target->isEligibleAdministrator()) {
+            $this->redirectRoute('dashboard');
+            return;
+        }
+
+        session()->flash('account_status', 'Account updated.');
+    }
+
 
     #[Computed]
     public function users(): LengthAwarePaginator
@@ -85,6 +137,13 @@ new #[Title('Users')] class extends Component {
     @endif
 
 
+    @error('account')
+        <p role="alert" class="text-red-700 dark:text-red-400">{{ $message }}</p>
+    @enderror
+    @if (session('account_status') && ! $errors->has('account'))
+        <p role="status">{{ session('account_status') }}</p>
+    @endif
+
     {{-- User directory --}}
     <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
 
@@ -123,6 +182,7 @@ new #[Title('Users')] class extends Component {
                     <th scope="col" class="px-4 py-3 font-medium sm:px-6">
                         {{ __('Verification') }}
                     </th>
+                    <th scope="col" class="px-4 py-3 font-medium">{{ __('Actions') }}</th>
                 </tr>
                 </thead>
 
@@ -190,10 +250,30 @@ new #[Title('Users')] class extends Component {
                                     </flux:badge>
                                 </span>
                         </td>
+                        <td class="whitespace-nowrap px-4 py-4">
+                            <details>
+                                <summary class="cursor-pointer font-medium">{{ __('Manage access') }}</summary>
+                                <div class="mt-2 flex flex-col items-start gap-2">
+                                    @foreach (\App\Enums\UserRole::cases() as $role)
+                                        @if ($role !== $user->role)
+                                            <button type="button" class="underline" wire:click="changeUserRole({{ $user->id }}, '{{ $role->value }}')" wire:confirm="{{ __('Change the role for :name?', ['name' => $user->name]) }}">
+                                                {{ __('Change to :role', ['role' => Str::headline($role->value)]) }}
+                                            </button>
+                                        @endif
+                                    @endforeach
+                                    @if ($user->is_active)
+                                        <button type="button" class="text-red-700 dark:text-red-400" wire:click="deactivateUser({{ $user->id }})" wire:confirm="{{ __('Deactivate :name?', ['name' => $user->name]) }}">{{ __('Deactivate') }}</button>
+                                    @else
+                                        <button type="button" class="underline" wire:click="reactivateUser({{ $user->id }})" wire:confirm="{{ __('Reactivate :name?', ['name' => $user->name]) }}">{{ __('Reactivate') }}</button>
+                                    @endif
+                                </div>
+                            </details>
+                        </td>
+
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="4" class="px-6 py-12 text-center">
+                        <td colspan="5" class="px-6 py-12 text-center">
                             <flux:icon.users class="mx-auto mb-3 size-8 text-zinc-400"/>
 
                             <flux:heading>
