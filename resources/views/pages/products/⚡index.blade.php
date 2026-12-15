@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Category;
 use App\Models\Product;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
@@ -10,6 +12,10 @@ use Livewire\WithPagination;
 
 new #[Title('Products')] class extends Component {
     use WithPagination;
+
+    public string $search = '';
+    public string $categoryFilter = '';
+    public string $statusFilter = 'all';
 
     public function mount(): void
     {
@@ -21,7 +27,67 @@ new #[Title('Products')] class extends Component {
     {
         Gate::authorize('viewAny', Product::class);
 
-        return Product::query()->with('category')->orderBy('sku')->paginate(15);
+        $query = Product::query()->with('category');
+        $term = trim($this->search);
+
+        if ($term !== '') {
+            if (str_contains($term, "\0")) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $pattern = '%'.strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+                $query->whereRaw("(sku ILIKE ? ESCAPE '!' OR name ILIKE ? ESCAPE '!')", [$pattern, $pattern]);
+            }
+        }
+
+        if ($this->categoryFilter !== '') {
+            $categoryId = filter_var($this->categoryFilter, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+            if ($categoryId === false) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('category_id', $categoryId);
+            }
+        }
+
+        match ($this->statusFilter) {
+            'all' => null,
+            'active' => $query->where('is_active', true),
+            'archived' => $query->where('is_active', false),
+            default => $query->whereRaw('1 = 0'),
+        };
+
+        return $query->orderBy('sku')->paginate(15);
+    }
+
+    #[Computed]
+    public function categories(): Collection
+    {
+        Gate::authorize('viewAny', Category::class);
+
+        return Category::query()->orderBy('name')->get();
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedCategoryFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedStatusFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function clearFilters(): void
+    {
+        Gate::authorize('viewAny', Product::class);
+
+        $this->reset('search', 'categoryFilter', 'statusFilter');
+        $this->resetPage();
     }
 };
 ?>
@@ -50,6 +116,21 @@ new #[Title('Products')] class extends Component {
         <div class="border-b border-zinc-200 p-4 sm:p-6 dark:border-zinc-700">
             <flux:heading size="lg">{{ __('Product directory') }}</flux:heading>
             <flux:subheading>{{ trans_choice(':count product|:count products', $this->products->total(), ['count' => $this->products->total()]) }}</flux:subheading>
+        </div>
+        <div class="grid gap-3 border-b border-zinc-200 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end dark:border-zinc-700">
+            <flux:input wire:model.live.debounce.300ms="search" :label="__('Search')" icon="magnifying-glass" :placeholder="__('SKU or product name')"/>
+            <flux:select wire:model.live="categoryFilter" :label="__('Category')">
+                <flux:select.option value="">{{ __('All categories') }}</flux:select.option>
+                @foreach ($this->categories as $category)
+                    <flux:select.option :value="(string) $category->id">{{ $category->name }}</flux:select.option>
+                @endforeach
+            </flux:select>
+            <flux:select wire:model.live="statusFilter" :label="__('Status')">
+                <flux:select.option value="all">{{ __('All statuses') }}</flux:select.option>
+                <flux:select.option value="active">{{ __('Active') }}</flux:select.option>
+                <flux:select.option value="archived">{{ __('Archived') }}</flux:select.option>
+            </flux:select>
+            <flux:button variant="ghost" wire:click="clearFilters" wire:loading.attr="disabled">{{ __('Clear filters') }}</flux:button>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
@@ -81,7 +162,7 @@ new #[Title('Products')] class extends Component {
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-6 py-12 text-center"><flux:heading>{{ __('No products found') }}</flux:heading><flux:subheading>{{ __('The shared catalog is empty.') }}</flux:subheading></td></tr>
+                        <tr><td colspan="6" class="px-6 py-12 text-center"><flux:heading>{{ __('No products found') }}</flux:heading><flux:subheading>{{ trim($search) !== '' || $categoryFilter !== '' || $statusFilter !== 'all' ? __('No products match your filters.') : __('The shared catalog is empty.') }}</flux:subheading></td></tr>
                     @endforelse
                 </tbody>
             </table>
