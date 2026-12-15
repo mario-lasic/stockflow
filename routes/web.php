@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Category;
+use App\Models\Product;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Support\Facades\Route;
@@ -8,6 +10,8 @@ Route::view('/', 'welcome')
     ->name('home');
 
 Route::model('warehouse', Warehouse::class);
+Route::model('product', Product::class);
+Route::model('category', Category::class);
 
 Route::middleware(['auth', 'verified'])
     ->group(function () {
@@ -43,6 +47,34 @@ Route::middleware(['auth', 'verified'])
         Route::livewire('/warehouses', 'pages::warehouses.index')
             ->name('warehouses.index')
             ->can('viewAny', Warehouse::class);
+
+        Route::livewire('/products/create', 'pages::products.create')
+            ->name('products.create')
+            ->can('create', Product::class);
+
+        Route::livewire('/products/{product}/edit', 'pages::products.edit')
+            ->name('products.edit')
+            ->can('update', 'product');
+
+        Route::livewire('/products/{product}', 'pages::products.show')
+            ->name('products.show')
+            ->can('view', 'product');
+
+        Route::livewire('/products', 'pages::products.index')
+            ->name('products.index')
+            ->can('viewAny', Product::class);
+
+        Route::livewire('/categories/create', 'pages::categories.create')
+            ->name('categories.create')
+            ->can('create', Category::class);
+
+        Route::livewire('/categories/{category}/edit', 'pages::categories.edit')
+            ->name('categories.edit')
+            ->can('update', 'category');
+
+        Route::livewire('/categories', 'pages::categories.index')
+            ->name('categories.index')
+            ->can('viewAny', Category::class);
     });
 
 require __DIR__.'/settings.php';
