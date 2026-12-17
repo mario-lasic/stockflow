@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use App\Models\Warehouse;
 
@@ -85,5 +86,19 @@ class WarehousePolicy
     public function reactivate(User $user, Warehouse $warehouse): bool
     {
         return $user->isEligibleAdministrator();
+    }
+
+    public function configureMinimumStock(User $user, Warehouse $warehouse): bool
+    {
+        return Warehouse::query()
+            ->visibleTo($user)
+            ->whereKey($warehouse->getKey())
+            ->whereExists(
+                User::query()
+                    ->whereKey($user->getKey())
+                    ->whereIn('users.role', [UserRole::Admin, UserRole::Manager])
+                    ->select('users.id')
+            )
+            ->exists();
     }
 }
