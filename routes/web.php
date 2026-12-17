@@ -2,6 +2,7 @@
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,7 @@ Route::view('/', 'welcome')
 Route::model('warehouse', Warehouse::class);
 Route::model('product', Product::class);
 Route::model('category', Category::class);
+Route::model('supplier', Supplier::class);
 
 Route::middleware(['auth', 'verified'])
     ->group(function () {
@@ -63,6 +65,22 @@ Route::middleware(['auth', 'verified'])
         Route::livewire('/products', 'pages::products.index')
             ->name('products.index')
             ->can('viewAny', Product::class);
+
+        Route::livewire('/suppliers/create', 'pages::suppliers.create')
+            ->name('suppliers.create')
+            ->can('create', Supplier::class);
+
+        Route::livewire('/suppliers/{supplier}/edit', 'pages::suppliers.edit')
+            ->name('suppliers.edit')
+            ->can('update', 'supplier');
+
+        Route::livewire('/suppliers/{supplier}', 'pages::suppliers.show')
+            ->name('suppliers.show')
+            ->can('view', 'supplier');
+
+        Route::livewire('/suppliers', 'pages::suppliers.index')
+            ->name('suppliers.index')
+            ->can('viewAny', Supplier::class);
 
         Route::livewire('/categories/create', 'pages::categories.create')
             ->name('categories.create')

@@ -32,6 +32,11 @@
                     {{ __('Categories') }}
                 </flux:sidebar.item>
             @endcan
+            @can('viewAny', \App\Models\Supplier::class)
+                <flux:sidebar.item icon="building-office-2" :href="route('suppliers.index')" :current="request()->routeIs('suppliers.*')" data-test="suppliers-link" wire:navigate>
+                    {{ __('Suppliers') }}
+                </flux:sidebar.item>
+            @endcan
             @can('viewAny', \App\Models\Warehouse::class)
                 @cannot('manage', \App\Models\Warehouse::class)
                     <flux:sidebar.item
