@@ -82,4 +82,22 @@ class ProductPolicy
             ->whereKey($user->getKey())
             ->exists();
     }
+
+    public function archive(User $user, Product $product): bool
+    {
+        return $this->canChangeProductStatus($user);
+    }
+
+    public function reactivate(User $user, Product $product): bool
+    {
+        return $this->canChangeProductStatus($user);
+    }
+
+    private function canChangeProductStatus(User $user): bool
+    {
+        return User::query()
+            ->eligibleAdministrators()
+            ->whereKey($user->getKey())
+            ->exists();
+    }
 }
