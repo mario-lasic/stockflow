@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Models\Warehouse;
+use Illuminate\Database\Eloquent\Builder;
 
 class WarehousePolicy
 {
@@ -88,17 +89,30 @@ class WarehousePolicy
         return $user->isEligibleAdministrator();
     }
 
+    public function configureAnyMinimumStock(User $user): bool
+    {
+        return $this->minimumStockWarehouses($user)->exists();
+    }
+
     public function configureMinimumStock(User $user, Warehouse $warehouse): bool
+    {
+        return $this->minimumStockWarehouses($user)
+            ->whereKey($warehouse->getKey())
+            ->exists();
+    }
+
+    /**
+     * @return Builder<Warehouse>
+     */
+    private function minimumStockWarehouses(User $user): Builder
     {
         return Warehouse::query()
             ->visibleTo($user)
-            ->whereKey($warehouse->getKey())
             ->whereExists(
                 User::query()
                     ->whereKey($user->getKey())
                     ->whereIn('users.role', [UserRole::Admin, UserRole::Manager])
                     ->select('users.id')
-            )
-            ->exists();
+            );
     }
 }
