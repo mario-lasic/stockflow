@@ -43,9 +43,12 @@ new #[Title('Warehouse details')] class extends Component {
             <flux:heading size="xl" level="1">{{ $this->warehouse->name }}</flux:heading>
             <flux:subheading>{{ __('Warehouse details') }}</flux:subheading>
         </div>
-        @can('update', $this->warehouse)
-            <flux:button variant="primary" :href="route('warehouses.edit', $this->warehouse)" wire:navigate>{{ __('Edit warehouse') }}</flux:button>
-        @endcan
+        <div class="flex flex-wrap gap-2">
+            <flux:button icon="clipboard-document-list" :href="route('inventory.index', ['warehouse' => $this->warehouse->id])" data-test="warehouse-inventory-link" wire:navigate>{{ __('View inventory') }}</flux:button>
+            @can('update', $this->warehouse)
+                <flux:button variant="primary" :href="route('warehouses.edit', $this->warehouse)" wire:navigate>{{ __('Edit warehouse') }}</flux:button>
+            @endcan
+        </div>
     </div>
     <div class="max-w-2xl space-y-5 rounded-xl border border-zinc-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-900">
         <div class="flex flex-wrap items-center justify-between gap-3">

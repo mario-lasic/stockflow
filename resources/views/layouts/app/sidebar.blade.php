@@ -22,6 +22,11 @@
             >
                 {{ __('Dashboard') }}
             </flux:sidebar.item>
+            @can('viewAny', \App\Models\Warehouse::class)
+                <flux:sidebar.item icon="clipboard-document-list" :href="route('inventory.index')" :current="request()->routeIs('inventory.*')" data-test="inventory-link" wire:navigate>
+                    {{ __('Inventory') }}
+                </flux:sidebar.item>
+            @endcan
             @can('viewAny', \App\Models\Product::class)
                 <flux:sidebar.item icon="cube" :href="route('products.index')" :current="request()->routeIs('products.*')" data-test="products-link" wire:navigate>
                     {{ __('Products') }}

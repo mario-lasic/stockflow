@@ -50,6 +50,19 @@ Route::middleware(['auth', 'verified'])
             ->name('warehouses.index')
             ->can('viewAny', Warehouse::class);
 
+        Route::livewire('/inventory', 'pages::inventory.index')
+            ->name('inventory.index')
+            ->can('viewAny', Warehouse::class);
+
+        Route::livewire('/inventory/minimums', 'pages::inventory.select-minimum')
+            ->name('inventory.minimums.select')
+            ->can('configureAnyMinimumStock', Warehouse::class);
+
+        Route::livewire('/inventory/minimums/{productId}/{warehouseId}', 'pages::inventory.edit-minimum')
+            ->name('inventory.minimums.edit')
+            ->whereNumber(['productId', 'warehouseId'])
+            ->can('configureAnyMinimumStock', Warehouse::class);
+
         Route::livewire('/products/create', 'pages::products.create')
             ->name('products.create')
             ->can('create', Product::class);
