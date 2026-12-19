@@ -5,12 +5,9 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Enums\UnitOfMeasurement;
-use App\Models\Product;
-use App\ValueObjects\Quantity;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 
 final class ReceiptDraftValidator
 {
@@ -58,84 +55,17 @@ final class ReceiptDraftValidator
                 'string',
                 'max:255',
             ],
-            'lines' => [
-                'present',
-                'array',
-                'list',
-            ],
-            'lines.*' => [
-                'required',
-                'array:product_id,quantity',
-            ],
-            'lines.*.product_id' => [
-                'required',
-                'integer',
-                'min:1',
-                'distinct',
-            ],
-            'lines.*.quantity' => [
-                'required',
-                'string',
-            ],
+            ...StockDraftLinesValidator::rules(),
         ])->validate();
 
         /** @var list<array{product_id: int|string, quantity: string}> $validatedLines */
         $validatedLines = $validated['lines'];
 
-        $products = Product::query()
-            ->whereIn('id', array_column($validatedLines, 'product_id'))
-            ->where('is_active', true)
-            ->get()
-            ->keyBy('id');
-
-        $normalizedLines = [];
-        $errors = [];
-
-        foreach ($validatedLines as $index => $line) {
-            $product = $products->get((int) $line['product_id']);
-
-            if ($product === null) {
-                $errors["lines.$index.product_id"] =
-                    'The selected product does not exist or is inactive.';
-
-                continue;
-            }
-
-            try {
-                $quantity = Quantity::fromString(
-                    $line['quantity'],
-                    $product->unit,
-                );
-            } catch (InvalidArgumentException $exception) {
-                $errors["lines.$index.quantity"] =
-                    $exception->getMessage();
-
-                continue;
-            }
-
-            if ($quantity->toDecimal() === '0.000') {
-                $errors["lines.$index.quantity"] =
-                    'Quantity must be greater than zero.';
-
-                continue;
-            }
-
-            $normalizedLines[] = [
-                'product_id' => $product->id,
-                'unit' => $product->unit,
-                'quantity' => $quantity->toDecimal(),
-            ];
-        }
-
-        if ($errors !== []) {
-            throw ValidationException::withMessages($errors);
-        }
-
         return [
             'warehouse_id' => $warehouseId,
             'supplier_id' => $supplierId,
             'external_reference' => $externalReference,
-            'lines' => $normalizedLines,
+            'lines' => StockDraftLinesValidator::normalize($validatedLines),
         ];
     }
 }
