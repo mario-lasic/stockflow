@@ -119,4 +119,9 @@ final class StockDocumentPolicy
             ->whereKey($warehouseId)
             ->exists();
     }
+
+    public function post(User $user, StockDocument $document): bool
+    {
+        return $this->view($user, $document);
+    }
 }
