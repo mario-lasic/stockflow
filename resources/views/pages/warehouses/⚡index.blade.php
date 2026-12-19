@@ -64,6 +64,8 @@ new #[Title('Warehouses')] class extends Component {
 
         $warehouse = Warehouse::query()->visibleTo($actor)->findOrFail($id);
 
+        $this->resetErrorBag();
+
         if ($activate) {
             app(ReactivateWarehouse::class)->handle($actor, $warehouse);
         } else {
@@ -99,6 +101,10 @@ new #[Title('Warehouses')] class extends Component {
             {{ session('warehouse_status') }}
         </div>
     @endif
+
+    @error('warehouse')
+        <div role="alert" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300">{{ $message }}</div>
+    @enderror
 
     <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
         <div class="border-b border-zinc-200 p-4 sm:p-6 dark:border-zinc-700">

@@ -4,6 +4,8 @@ namespace App\Actions\Suppliers;
 
 use App\Models\Supplier;
 use App\Models\User;
+use App\Support\Locks\AdministratorContinuityLock;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class ArchiveSupplier
@@ -12,16 +14,20 @@ class ArchiveSupplier
         User $actor,
         Supplier $supplier,
     ): void {
-        $supplier->refresh();
+        DB::transaction(function () use ($actor, $supplier): void {
+            AdministratorContinuityLock::acquire();
 
-        Gate::forUser($actor)
-            ->authorize('archive', $supplier);
+            $supplier->refresh();
 
-        if (! $supplier->is_active) {
-            return;
-        }
+            Gate::forUser($actor)
+                ->authorize('archive', $supplier);
 
-        $supplier->is_active = false;
-        $supplier->save();
+            if (! $supplier->is_active) {
+                return;
+            }
+
+            $supplier->is_active = false;
+            $supplier->save();
+        }, 3);
     }
 }
