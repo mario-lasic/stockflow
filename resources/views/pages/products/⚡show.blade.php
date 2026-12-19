@@ -38,6 +38,8 @@ new #[Title('Product details')] class extends Component {
         $actor = Auth::user();
         abort_unless($actor instanceof User, 403);
 
+        $this->resetErrorBag();
+
         app(ArchiveProduct::class)->handle($actor, $product);
 
         session()->flash('product_status', __('Product archived successfully.'));
@@ -85,6 +87,10 @@ new #[Title('Product details')] class extends Component {
             {{ session('product_status') }}
         </div>
     @endif
+    @error('product')
+        <div role="alert" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300">{{ $message }}</div>
+    @enderror
+
     <div class="max-w-3xl space-y-6 rounded-xl border border-zinc-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-900">
         <dl class="grid gap-6 sm:grid-cols-2">
             <div><dt class="text-sm text-zinc-500">{{ __('SKU') }}</dt><dd class="break-all font-mono">{{ $this->product->sku }}</dd></div>

@@ -16,7 +16,6 @@ use App\Models\InventoryBalance;
 use App\Models\Product;
 use App\Models\StockDocument;
 use App\Models\StockDocumentLine;
-use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
