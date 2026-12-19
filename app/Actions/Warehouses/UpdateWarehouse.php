@@ -4,6 +4,8 @@ namespace App\Actions\Warehouses;
 
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Support\Locks\AdministratorContinuityLock;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 
@@ -15,24 +17,28 @@ class UpdateWarehouse
         string $name,
         string $address,
     ): Warehouse {
-        $actor->refresh();
-        $warehouse->refresh();
-        Gate::forUser($actor)
-            ->authorize('update', $warehouse);
+        return DB::transaction(function () use ($actor, $warehouse, $name, $address): Warehouse {
+            AdministratorContinuityLock::acquire();
 
-        $validator = Validator::make([
-            'name' => $name,
-            'address' => $address,
-        ], [
-            'name' => ['required', 'string', 'max:255'],
-            'address' => ['required', 'string', 'max:255'],
-        ]);
-        $validator->validated();
+            $actor->refresh();
+            $warehouse->refresh();
+            Gate::forUser($actor)
+                ->authorize('update', $warehouse);
 
-        $warehouse->name = $name;
-        $warehouse->address = $address;
-        $warehouse->save();
+            $validator = Validator::make([
+                'name' => $name,
+                'address' => $address,
+            ], [
+                'name' => ['required', 'string', 'max:255'],
+                'address' => ['required', 'string', 'max:255'],
+            ]);
+            $validator->validated();
 
-        return $warehouse;
+            $warehouse->name = $name;
+            $warehouse->address = $address;
+            $warehouse->save();
+
+            return $warehouse;
+        }, 3);
     }
 }

@@ -4,6 +4,8 @@ namespace App\Actions\Products;
 
 use App\Models\Product;
 use App\Models\User;
+use App\Support\Locks\AdministratorContinuityLock;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class ReactivateProduct
@@ -12,16 +14,20 @@ class ReactivateProduct
         User $actor,
         Product $product,
     ): void {
-        $product->refresh();
+        DB::transaction(function () use ($actor, $product): void {
+            AdministratorContinuityLock::acquire();
 
-        Gate::forUser($actor)
-            ->authorize('reactivate', $product);
+            $product->refresh();
 
-        if ($product->is_active) {
-            return;
-        }
+            Gate::forUser($actor)
+                ->authorize('reactivate', $product);
 
-        $product->is_active = true;
-        $product->save();
+            if ($product->is_active) {
+                return;
+            }
+
+            $product->is_active = true;
+            $product->save();
+        }, 3);
     }
 }

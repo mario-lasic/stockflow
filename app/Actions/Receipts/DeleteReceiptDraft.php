@@ -8,6 +8,7 @@ use App\Enums\StockDocumentStatus;
 use App\Enums\StockDocumentType;
 use App\Models\StockDocument;
 use App\Models\User;
+use App\Support\Locks\AdministratorContinuityLock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -21,6 +22,8 @@ final class DeleteReceiptDraft
         int $expectedVersion,
     ): void {
         DB::transaction(function () use ($actor, $document, $expectedVersion): void {
+            AdministratorContinuityLock::acquire();
+
             $locked = StockDocument::query()
                 ->visibleTo($actor)
                 ->whereKey($document->getKey())
@@ -55,6 +58,6 @@ final class DeleteReceiptDraft
             $locked->lines()
                 ->delete();
             $locked->delete();
-        });
+        }, 3);
     }
 }

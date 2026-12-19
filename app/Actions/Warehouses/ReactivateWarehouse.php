@@ -4,6 +4,8 @@ namespace App\Actions\Warehouses;
 
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Support\Locks\AdministratorContinuityLock;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class ReactivateWarehouse
@@ -12,17 +14,21 @@ class ReactivateWarehouse
         User $actor,
         Warehouse $warehouse,
     ): void {
-        $actor->refresh();
-        $warehouse->refresh();
+        DB::transaction(function () use ($actor, $warehouse): void {
+            AdministratorContinuityLock::acquire();
 
-        Gate::forUser($actor)
-            ->authorize('reactivate', $warehouse);
+            $actor->refresh();
+            $warehouse->refresh();
 
-        if ($warehouse->is_active) {
-            return;
-        }
+            Gate::forUser($actor)
+                ->authorize('reactivate', $warehouse);
 
-        $warehouse->is_active = true;
-        $warehouse->save();
+            if ($warehouse->is_active) {
+                return;
+            }
+
+            $warehouse->is_active = true;
+            $warehouse->save();
+        }, 3);
     }
 }

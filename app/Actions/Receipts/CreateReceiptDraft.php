@@ -9,6 +9,7 @@ use App\Enums\StockDocumentType;
 use App\Models\StockDocument;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Support\Locks\AdministratorContinuityLock;
 use App\Support\ReceiptDraftValidator;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,8 @@ final readonly class CreateReceiptDraft
             $externalReference,
             $lines,
         ): StockDocument {
+            AdministratorContinuityLock::acquire();
+
             $warehouse = Warehouse::query()
                 ->visibleTo($actor)
                 ->whereKey($warehouseId)
@@ -76,6 +79,6 @@ final readonly class CreateReceiptDraft
             }
 
             return $document->load('lines');
-        });
+        }, 3);
     }
 }
