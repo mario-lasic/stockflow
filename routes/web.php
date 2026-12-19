@@ -2,6 +2,7 @@
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\StockDocument;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -49,6 +50,24 @@ Route::middleware(['auth', 'verified'])
         Route::livewire('/warehouses', 'pages::warehouses.index')
             ->name('warehouses.index')
             ->can('viewAny', Warehouse::class);
+
+        Route::livewire('/receipts', 'pages::receipts.index')
+            ->name('receipts.index')
+            ->can('viewAny', StockDocument::class);
+
+        Route::livewire('/receipts/create', 'pages::receipts.form')
+            ->name('receipts.create')
+            ->can('create', StockDocument::class);
+
+        Route::livewire('/receipts/{receiptId}/edit', 'pages::receipts.form')
+            ->name('receipts.edit')
+            ->whereNumber('receiptId')
+            ->can('viewAny', StockDocument::class);
+
+        Route::livewire('/receipts/{receiptId}', 'pages::receipts.show')
+            ->name('receipts.show')
+            ->whereNumber('receiptId')
+            ->can('viewAny', StockDocument::class);
 
         Route::livewire('/inventory', 'pages::inventory.index')
             ->name('inventory.index')

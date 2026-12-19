@@ -32,7 +32,7 @@ final class DeleteReceiptDraft
             }
 
             Gate::forUser($actor)
-                ->authorize('update', $locked);
+                ->authorize('delete', $locked);
 
             if ($locked->status !== StockDocumentStatus::Draft) {
                 throw ValidationException::withMessages([
