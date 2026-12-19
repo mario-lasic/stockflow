@@ -6,6 +6,8 @@ use App\Enums\StockDocumentStatus;
 use App\Enums\StockDocumentType;
 use Carbon\CarbonImmutable;
 use Database\Factories\StockDocumentFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -111,5 +113,17 @@ class StockDocument extends Model
         $prefix = $this->type->numberPrefix();
 
         return sprintf('%s-%s', $prefix, str_pad((string) $this->getKey(), 6, '0', STR_PAD_LEFT));
+    }
+
+    /**
+     * @param  Builder<StockDocument>  $query
+     */
+    #[Scope]
+    protected function visibleTo(Builder $query, User $actor): void
+    {
+        $query->whereIn(
+            $this->qualifyColumn('warehouse_id'),
+            Warehouse::query()->visibleTo($actor)->select('warehouses.id'),
+        );
     }
 }
