@@ -26,7 +26,7 @@ Database migrations required by automated tests are managed through Laravel's `R
 
 Tests must never execute destructive operations against the development database.
 
-Parallel test execution is not currently verified.
+Parallel PHPUnit execution is not currently verified. The concurrency suites use independent PostgreSQL worker processes within controlled, sequential test cases.
 
 ## Local Quality Checks
 
@@ -56,7 +56,7 @@ The workflow is configured to use:
 
 The CI pipeline has been verified through successful execution, deliberate formatting failure detection, and successful recovery after restoring the correct source code.
 
-Required status checks and branch protection are pending repository publication.
+The main branch uses the required CI status check. Feature changes are reviewed through pull requests before merge.
 
 ## CI Failure Diagnosis
 
@@ -67,3 +67,10 @@ Database initialization failures require verification of service availability, c
 Dependency deprecation warnings should be investigated using `npm explain` and reviewed during dependency maintenance.
 
 Failed checks must be resolved before merging a pull request. Quality gates and database safety checks must not be bypassed to obtain a successful workflow result.
+
+## Portfolio acceptance coverage
+
+- Run `php artisan test --filter=PortfolioStockWorkflowTest` to exercise receipt, issue, reversal, exact ledger reconciliation and warehouse-scoped access across two warehouses.
+- Run `php artisan test --filter=PortfolioDemoTest` to verify local demo fixture creation, direct database reconciliation, scope, credential handling and safe refusal of duplicate or invalid demo creation.
+- Run `composer ci:check` for the full formatting, static analysis and automated suite. Run `npm run build` separately to verify frontend assets.
+- Rehearse the [interactive demo](demo-walkthrough.md) manually before a portfolio release. Automated component/HTTP tests are not a substitute for checking the rendered application in a browser.

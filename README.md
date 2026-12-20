@@ -1,185 +1,197 @@
 # StockFlow
 
-**Multi-Warehouse Inventory Management System**
+**Multi-warehouse inventory management · Portfolio project**
 
-StockFlow is a web-based inventory management application designed for small and medium-sized businesses operating multiple warehouses.
+StockFlow is a Laravel application for a single company operating multiple warehouses. It focuses on reliable stock operations, warehouse-scoped authorization, exact quantities and traceable inventory corrections.
 
-The project focuses on reliable inventory operations, transactional consistency, data integrity, secure authorization, and maintainable software architecture.
+[Local setup](#local-development) · [Interactive demo](docs/demo-walkthrough.md) · [Architecture](docs/architecture.md) · [Testing](docs/testing-strategy.md)
 
-## Project Status
+[![CI](https://github.com/mario-lasic/stockflow/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mario-lasic/stockflow/actions/workflows/tests.yml)
 
-**In active development — targeting v1.0.0**
+## Application preview
 
-The development environment, isolated testing infrastructure, and continuous integration pipeline have been established. Inventory management features are under development.
+### Inventory overview
 
-## Technology Stack
+![StockFlow inventory overview](docs/screenshots/inventory.png)
 
-| Technology | Purpose |
+<details>
+<summary>Explore the product catalog, receipt and reversal screens</summary>
+
+### Product catalog
+
+![StockFlow product catalog](docs/screenshots/catalog.png)
+
+### Stock receipt
+
+![StockFlow receipt detail](docs/screenshots/receipt.png)
+
+### Issue reversal
+
+![StockFlow issue reversal detail](docs/screenshots/issue-reversal.png)
+
+</details>
+
+## Features
+
+- **Identity and access:** administrator-provisioned accounts, email verification, role management, account deactivation and session revocation.
+- **Warehouses:** directory, warehouse assignments and resource-level access controls.
+- **Catalog:** products, unique normalized SKUs, categories, units of measurement, suppliers and lifecycle management.
+- **Inventory:** warehouse balances, scoped totals, search, pagination and configurable minimum-stock alerts.
+- **Receipts and issues:** multi-line drafts, reviewed versions, atomic posting, and insufficient-stock protection.
+- **Reversals:** authorized full-document compensation with a required reason and linked original and compensating movements.
+- **Historical evidence:** read-only posted document details, product and warehouse snapshots, actor and timestamp information, and ledger reconciliation tests.
+
+## Role capabilities
+
+| Capability | Administrator | Manager | Operator |
+|---|---|---|---|
+| Warehouse access | All warehouses | Assigned warehouses | Assigned warehouses |
+| Manage users and warehouse assignments | Yes | No | No |
+| Create/edit products and suppliers | Yes | Yes | No |
+| Manage categories and catalog lifecycle | Yes | No | No |
+| View inventory and documents | All | Assigned | Assigned |
+| Configure stock minimums | All | Assigned | No |
+| Create and post receipts/issues | All | Assigned | Assigned |
+| Edit/delete drafts | All | Assigned | Own drafts in assigned warehouses |
+| Reverse posted documents | All | Assigned | No |
+
+Account eligibility, warehouse membership, document state and relevant lifecycle constraints are enforced server-side.
+
+## Technology
+
+| Layer | Technology |
 |---|---|
-| PHP 8.5 | Backend programming language |
-| Laravel 13 | Application framework |
-| Livewire 4 | Reactive user interfaces |
-| Blade | Server-side templates |
-| Tailwind CSS 4 | User interface styling |
-| PostgreSQL 19 | Relational database |
-| Vite Plus | Frontend asset pipeline |
-| Node.js 26 | Frontend tooling |
-| PHPUnit | Automated testing |
-| Laravel Pint | Code formatting |
-| Larastan | Static analysis |
-| GitHub Actions | Continuous integration |
+| Backend | PHP 8.5, Laravel 13 |
+| Frontend | Livewire 4, Blade, Flux, Tailwind CSS 4 |
+| Database | PostgreSQL 19 |
+| Assets | Node.js 26, Vite Plus |
+| Verification | PHPUnit, Laravel Pint, Larastan (level 7), GitHub Actions |
 
-## Planned Features
+## Engineering highlights
 
-The initial release will include the following modules:
+- **Exact arithmetic:** bounded quantities stored as PostgreSQL `NUMERIC(15,3)`; integer thousandths in the quantity value object; no floating-point balance calculations.
+- **Consistent writes:** stock posting and reversal run atomically with a shared PostgreSQL transaction-level advisory lock and document/balance row locks. This deliberately favors correctness and simplicity over maximum write throughput.
+- **Optimistic versioning:** reviewed document versions prevent lost draft changes and stale posting/reversal requests.
+- **Historical integrity:** signed stock movements and compensating records retain original evidence; database constraints and application write paths protect invariants.
+- **Test isolation:** the test harness verifies the actual PostgreSQL database and login identity before destructive refresh operations.
+- **Real concurrency tests:** separate PostgreSQL connections exercise conflicting stock writes and catalog/access changes. A cross-workflow regression compares every persisted balance with its exact signed movement sum.
 
-- Identity and Access Management
-- Product Catalog
-- Warehouse Management
-- Supplier Management
-- Inventory Management
-- Stock Receipts
-- Stock Issues
-- Stock Transfers
-- Stock Adjustments
-- Stock Movement History
-- Dashboard and Reporting
+## Local development
 
-StockFlow is designed for a single company operating multiple warehouses. Multi-tenancy, accounting, financial inventory valuation, and e-commerce integrations are outside the initial release scope.
+The project is developed on Windows 11 with Laravel Herd. The documented and CI-verified toolchain is PHP 8.5, Composer 2, PostgreSQL 19, Node.js 26 and npm.
 
-## Architecture
+### 1. Clone and configure
 
-StockFlow follows a modular monolith architecture built on Laravel.
-
-The application is designed around the following principles:
-
-- Clear separation of business logic and presentation concerns.
-- Explicit business rules and domain constraints.
-- Database-level integrity and transactional consistency.
-- Resource-level and warehouse-level authorization.
-- Automated verification of critical business operations.
-- Maintainable and understandable application code.
-
-## Inventory Design
-
-The planned inventory model combines current inventory balances with an immutable stock movement ledger.
-
-Inventory quantities will be modified exclusively through controlled stock operations rather than direct balance editing.
-
-Stock documents will support a defined lifecycle: Draft, Posted, and Reversed.
-
-Posted documents will remain historically traceable. Corrections will be performed through linked reversal records, preserving the original stock movements.
-
-Database transactions and concurrency protection will ensure that inventory operations remain consistent.
-
-## Engineering Practices
-
-The project follows an incremental development approach with an emphasis on software quality.
-
-- Test-driven development for business logic.
-- Dedicated PostgreSQL testing database.
-- Database safety checks before destructive test operations.
-- Static analysis at Larastan level 7.
-- Automated code formatting verification.
-- Reproducible dependency installation using lockfiles.
-- Feature branches and pull request reviews.
-- Continuous integration through GitHub Actions.
-- Architecture Decision Records for significant technical decisions.
-
-## Local Development
-
-### Requirements
-
-- PHP 8.5
-- Composer 2
-- Node.js 26
-- npm
-- PostgreSQL 19
-- Git
-
-The primary local development environment is Windows 11 with Laravel Herd.
-
-### Installation
-
-Clone the repository:
-
-```bash
+```powershell
 git clone https://github.com/mario-lasic/stockflow.git
 cd stockflow
-```
-
-Create a local environment configuration from `.env.example`.
-
-Configure the PostgreSQL connection using a dedicated development database and login role named `stockflow_dev`.
-
-Install PHP dependencies and generate the application key:
-
-```bash
 composer install
+Copy-Item .env.example .env
+```
+
+Create a dedicated development database and restricted PostgreSQL login. If they do not already exist, use an administrative PostgreSQL session (`psql -U postgres -d postgres`), then execute:
+
+```sql
+CREATE ROLE stockflow_dev LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+\password stockflow_dev
+CREATE DATABASE stockflow_dev OWNER stockflow_dev;
+```
+
+The `\password` command is specific to psql and prompts for a password. Enter that password in your local `.env`; keep the file private.
+
+```dotenv
+APP_ENV=local
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=stockflow_dev
+DB_USERNAME=stockflow_dev
+DB_PASSWORD=
+MAIL_MAILER=log
+```
+
+Set `APP_URL` to the actual local application URL. The example uses `http://stockflow.test`.
+
+### 2. Initialize the application
+
+```powershell
 php artisan key:generate
-```
-
-After verifying that the application is connected to the development database, execute the migrations:
-
-```bash
+php artisan config:clear
 php artisan migrate
-```
-
-Install frontend dependencies and compile assets:
-
-```bash
 npm ci
 npm run build
 ```
 
-Serve the application using Laravel Herd or the Laravel development server:
+Open the Herd site or use `php artisan serve` and visit the URL shown in the terminal.
 
-```bash
-php artisan serve
+### 3. Choose demo data or a clean application
+
+**Portfolio demonstration:** from an empty, migrated local development database, run:
+
+```powershell
+php artisan stockflow:demo
 ```
 
-## Testing
+Choose a local demo-only password at the hidden prompt. The command creates fictional, verified accounts:
 
-Create a separate PostgreSQL database and login role named `stockflow_test`.
+| Role | Email |
+|---|---|
+| Administrator | `admin@stockflow.example` |
+| Manager | `manager@stockflow.example` |
+| Operator | `operator@stockflow.example` |
 
-Create `.env.testing` from `.env.testing.example`, configure the testing database credentials, and generate a dedicated application key:
+All three use the password you entered. No default demo password is committed. The Manager and Operator are assigned to `WH-A`; the Administrator can also see `WH-B`.
 
-```bash
+The command creates opening stock through receipt posting, not direct balance insertion, and refuses to seed nonempty domain tables or an unexpected database identity. It is not a production account-provisioning tool.
+
+See the [interactive walkthrough](docs/demo-walkthrough.md) for a complete receive/issue/reversal scenario, expected quantities and demo reset instructions.
+
+**Clean application:** instead of importing the demo, run `php artisan stockflow:bootstrap-admin` to provision the initial administrator. Public registration is disabled. Local mail is written to application logs by default. Never publish activation or reset links from those logs.
+
+### 4. Run automated tests
+
+Create a separate database and login from an administrative PostgreSQL session:
+
+```sql
+CREATE ROLE stockflow_test LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+\password stockflow_test
+CREATE DATABASE stockflow_test OWNER stockflow_test;
+```
+
+```powershell
+Copy-Item .env.testing.example .env.testing
+```
+
+Set the testing database password in `.env.testing` and keep its database/login names unchanged. Then run:
+
+```powershell
 php artisan key:generate --env=testing
+composer ci:check
+npm run build
 ```
 
-Execute the automated test suite:
+`composer ci:check` clears the cached configuration, checks formatting, runs static analysis and executes the suite. Tests refresh the isolated testing database; never configure them against the development database.
 
-```bash
-php artisan test
+For a focused demo regression:
+
+```powershell
+php artisan test --filter=PortfolioDemoTest
+php artisan test --filter=PortfolioStockWorkflowTest
 ```
 
-The testing database must remain isolated from the development database.
+## Scope and limitations
 
-## Code Quality
+This portfolio milestone demonstrates the first four chapters of the StockFlow roadmap. It is not a claim that the full original product is complete or production-certified.
 
-Verify code formatting:
-
-```bash
-composer lint:check
-```
-
-Run static analysis:
-
-```bash
-composer types:check
-```
-
-The continuous integration pipeline verifies dependency installation, code formatting, static analysis, frontend compilation, and automated tests against PostgreSQL.
+Stock transfers, physical stock adjustments, expanded movement reporting, accounting/valuation, multi-tenancy and external integrations are outside this release's scope. Operational database access must remain restricted: application-level immutability guards do not protect against privileged arbitrary SQL. Production deployment, monitoring, backups and recovery are separate operational responsibilities.
 
 ## Documentation
 
-- [Testing Strategy](docs/testing-strategy.md)
-
-Technical documentation will expand alongside the implementation.
+- [Demo walkthrough](docs/demo-walkthrough.md)
+- [Architecture and data model](docs/architecture.md)
+- [Testing strategy](docs/testing-strategy.md)
+- [Changelog](CHANGELOG.md)
 
 ## Author
 
-**Mario Lasić**
-
-[GitHub](https://github.com/mario-lasic)
+**Mario Lasić** · [GitHub](https://github.com/mario-lasic)
