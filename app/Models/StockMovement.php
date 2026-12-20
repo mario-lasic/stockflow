@@ -11,6 +11,7 @@ use Database\Factories\StockMovementFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 
 /**
@@ -20,6 +21,8 @@ use LogicException;
  * @property int $product_id
  * @property int $warehouse_id
  * @property int $actor_id
+ * @property int|null $reversal_id
+ * @property int|null $reverses_movement_id
  * @property StockMovementType $type
  * @property UnitOfMeasurement $unit
  * @property string $quantity_delta
@@ -29,6 +32,9 @@ use LogicException;
  * @property-read Product $product
  * @property-read Warehouse $warehouse
  * @property-read User $actor
+ * @property-read StockDocumentReversal|null $reversal
+ * @property-read StockMovement|null $reversedMovement
+ * @property-read StockMovement|null $reversedBy
  */
 final class StockMovement extends Model
 {
@@ -91,5 +97,23 @@ final class StockMovement extends Model
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_id');
+    }
+
+    /** @return BelongsTo<StockDocumentReversal, $this> */
+    public function reversal(): BelongsTo
+    {
+        return $this->belongsTo(StockDocumentReversal::class, 'reversal_id');
+    }
+
+    /** @return BelongsTo<StockMovement, $this> */
+    public function reversedMovement(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reverses_movement_id');
+    }
+
+    /** @return HasOne<StockMovement, $this> */
+    public function reversedBy(): HasOne
+    {
+        return $this->hasOne(self::class, 'reverses_movement_id');
     }
 }

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 
 /**
@@ -37,6 +38,7 @@ use LogicException;
  * @property-read User $creator
  * @property-read User|null $poster
  * @property-read Collection<int, StockDocumentLine> $lines
+ * @property-read StockDocumentReversal|null $reversal
  */
 class StockDocument extends Model
 {
@@ -102,6 +104,12 @@ class StockDocument extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(StockDocumentLine::class);
+    }
+
+    /** @return HasOne<StockDocumentReversal, $this> */
+    public function reversal(): HasOne
+    {
+        return $this->hasOne(StockDocumentReversal::class);
     }
 
     public function documentNumber(): string
