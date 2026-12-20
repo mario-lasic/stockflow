@@ -9,4 +9,6 @@ enum StockMovementType: string
     case Receipt = 'receipt';
 
     case Issue = 'issue';
+
+    case Reversal = 'reversal';
 }
