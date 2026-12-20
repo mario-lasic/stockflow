@@ -31,6 +31,9 @@
                 <flux:sidebar.item icon="document-text" :href="route('receipts.index')" :current="request()->routeIs('receipts.*')" data-test="receipts-link" wire:navigate>
                     {{ __('Receipts') }}
                 </flux:sidebar.item>
+                <flux:sidebar.item icon="document-text" :href="route('issues.index')" :current="request()->routeIs('issues.*')" data-test="issues-link" wire:navigate>
+                    {{ __('Issues') }}
+                </flux:sidebar.item>
             @endcan
             @can('viewAny', \App\Models\Product::class)
                 <flux:sidebar.item icon="cube" :href="route('products.index')" :current="request()->routeIs('products.*')" data-test="products-link" wire:navigate>
