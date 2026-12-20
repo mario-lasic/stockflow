@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Documents\ReverseStockDocument;
 use App\Actions\Issues\PostIssue;
 use App\Actions\Products\ArchiveProduct;
 use App\Actions\Products\UpdateProduct;
@@ -37,7 +38,7 @@ $resourceId = (int) ($argv[3] ?? throw new InvalidArgumentException('Resource ID
 $extra = $argv[4] ?? '';
 
 $resource = match ($operation) {
-    'post', 'post-issue' => StockDocument::query()->findOrFail($resourceId),
+    'post', 'post-issue', 'reverse-document' => StockDocument::query()->findOrFail($resourceId),
     'archive-product', 'update-unit' => Product::query()->findOrFail($resourceId),
     'deactivate-warehouse' => Warehouse::query()->findOrFail($resourceId),
     'archive-supplier' => Supplier::query()->findOrFail($resourceId),
@@ -58,6 +59,7 @@ try {
     match ($operation) {
         'post' => app(PostReceipt::class)->handle($actor, $resource, (int) $extra),
         'post-issue' => app(PostIssue::class)->handle($actor, $resource, (int) $extra),
+        'reverse-document' => app(ReverseStockDocument::class)->handle($actor, $resource, (int) $extra, 'Concurrent correction'),
         'archive-product' => app(ArchiveProduct::class)->handle($actor, $resource),
         'update-unit' => app(UpdateProduct::class)->handle($actor, $resource, $resource->category_id, $resource->name, $resource->description, 'pcs'),
         'deactivate-warehouse' => app(DeactivateWarehouse::class)->handle($actor, $resource),

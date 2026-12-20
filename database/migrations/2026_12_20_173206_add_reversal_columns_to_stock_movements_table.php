@@ -7,7 +7,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('stock_movements', function (Blueprint $table): void {
@@ -76,7 +77,7 @@ return new class extends Migration {
     public function down(): void
     {
         if (DB::table('stock_document_reversals')
-                ->exists()
+            ->exists()
             ||
             DB::table('stock_movements')
                 ->where('type', 'reversal')

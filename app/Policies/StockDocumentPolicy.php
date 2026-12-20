@@ -124,4 +124,16 @@ final class StockDocumentPolicy
     {
         return $this->view($user, $document);
     }
+
+    public function reverse(User $user, StockDocument $document): bool
+    {
+        $actor = $this->freshUser($user);
+
+        return $actor !== null
+            && in_array($actor->role, [UserRole::Admin, UserRole::Manager], true)
+            && StockDocument::query()
+                ->visibleTo($actor)
+                ->whereKey($document->getKey())
+                ->exists();
+    }
 }
