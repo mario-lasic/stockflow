@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Documents\ReverseStockDocument;
 use App\Actions\Issues\DeleteIssueDraft;
 use App\Actions\Issues\PostIssue;
 use App\Enums\StockDocumentType;
@@ -22,6 +23,8 @@ new #[Title('Issue details')] class extends Component {
     #[Locked]
     public int $expectedVersion;
 
+    public string $reversalReason = '';
+
     public function mount(int $issueId): void
     {
         $this->issueId = $issueId;
@@ -43,7 +46,7 @@ new #[Title('Issue details')] class extends Component {
         $issue = StockDocument::query()
             ->visibleTo($actor)
             ->where('type', StockDocumentType::Issue)
-            ->with(['warehouse', 'creator', 'poster', 'lines' => fn ($query) => $query->orderBy('id'), 'lines.product'])
+            ->with(['warehouse', 'creator', 'poster', 'reversal.actor', 'lines' => fn ($query) => $query->orderBy('id'), 'lines.product'])
             ->whereKey($this->issueId)
             ->firstOrFail();
 
@@ -84,6 +87,21 @@ new #[Title('Issue details')] class extends Component {
         $this->redirectRoute('issues.show', ['issueId' => $issue->id]);
     }
 
+    public function reverseDocument(): void
+    {
+        $issue = $this->issue;
+        Gate::authorize('reverse', $issue);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 403);
+
+        $this->resetErrorBag();
+
+        app(ReverseStockDocument::class)->handle($actor, $issue, $this->expectedVersion, $this->reversalReason);
+
+        session()->flash('issue_status', __('Issue reversed successfully. Stock has been updated.'));
+        $this->redirectRoute('issues.show', ['issueId' => $issue->id]);
+    }
+
     public function deleteDraft(): void
     {
         $issue = $this->issue;
@@ -110,7 +128,7 @@ new #[Title('Issue details')] class extends Component {
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-2">
             <div class="flex flex-wrap items-center gap-3">
-                <flux:heading size="xl" level="1">{{ $issue->documentNumber() }}</flux:heading>
+                <flux:heading size="xl" level="1" id="original-document">{{ $issue->documentNumber() }}</flux:heading>
                 <flux:badge :color="match ($issue->status->value) { 'posted' => 'green', 'reversed' => 'zinc', default => 'amber' }">{{ __(ucfirst($issue->status->value)) }}</flux:badge>
             </div>
             @if ($draft)
@@ -231,11 +249,18 @@ new #[Title('Issue details')] class extends Component {
         </div>
     </div>
 
+    @include('partials.stock-document-reversal', ['document' => $issue])
+
     @if (! $draft)
+        @php
+            $documentMovements = $this->movements;
+            $visibleMovementsById = $documentMovements->keyBy('id');
+            $compensationsByOriginal = $documentMovements->whereNotNull('reverses_movement_id')->keyBy('reverses_movement_id');
+        @endphp
         <div data-test="issue-stock-movements" class="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 p-4 sm:p-6 dark:border-zinc-700">
                 <flux:heading size="lg">{{ __('Stock movements') }}</flux:heading>
-                <flux:text>{{ trans_choice(':count movement|:count movements', $this->movements->count(), ['count' => $this->movements->count()]) }}</flux:text>
+                <flux:text>{{ trans_choice(':count movement|:count movements', $documentMovements->count(), ['count' => $documentMovements->count()]) }}</flux:text>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
@@ -249,13 +274,20 @@ new #[Title('Issue details')] class extends Component {
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
-                        @forelse ($this->movements as $movement)
-                            <tr wire:key="issue-movement-{{ $movement->id }}" data-test="issue-movement-{{ $movement->id }}">
+                        @forelse ($documentMovements as $movement)
+                            <tr id="movement-{{ $movement->id }}" wire:key="issue-movement-{{ $movement->id }}" data-test="issue-movement-{{ $movement->id }}">
                                 <td class="px-4 py-4 sm:px-6">
                                     <div class="font-medium">{{ $movement->line->product_name_snapshot ?? '—' }}</div>
                                     <div class="font-mono text-xs text-zinc-500">{{ $movement->line->product_sku_snapshot ?? '—' }}</div>
                                 </td>
-                                <td class="px-4 py-4">{{ __(ucfirst($movement->type->value)) }}</td>
+                                <td class="px-4 py-4">
+                                    <div>{{ __(ucfirst($movement->type->value)) }}</div>
+                                    @if ($movement->reverses_movement_id !== null && $visibleMovementsById->has($movement->reverses_movement_id))
+                                        <a href="#movement-{{ $movement->reverses_movement_id }}" data-test="original-movement-link-{{ $movement->id }}" class="mt-1 block text-xs text-zinc-500 underline dark:text-zinc-400">{{ __('Reverses movement #:id', ['id' => $movement->reverses_movement_id]) }}</a>
+                                    @elseif ($compensationsByOriginal->has($movement->id))
+                                        <a href="#movement-{{ $compensationsByOriginal->get($movement->id)->id }}" data-test="compensation-movement-link-{{ $movement->id }}" class="mt-1 block text-xs text-zinc-500 underline dark:text-zinc-400">{{ __('Compensated by movement #:id', ['id' => $compensationsByOriginal->get($movement->id)->id]) }}</a>
+                                    @endif
+                                </td>
                                 <td class="whitespace-nowrap px-4 py-4 text-right font-medium tabular-nums">
                                     <span class="{{ str_starts_with($movement->quantity_delta, '-') ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400' }}">{{ str_starts_with($movement->quantity_delta, '-') ? $movement->quantity_delta : '+'.$movement->quantity_delta }}</span>
                                     <span class="text-zinc-500">{{ $movement->unit->value }}</span>
