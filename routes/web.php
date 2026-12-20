@@ -69,6 +69,24 @@ Route::middleware(['auth', 'verified'])
             ->whereNumber('receiptId')
             ->can('viewAny', StockDocument::class);
 
+        Route::livewire('/issues', 'pages::issues.index')
+            ->name('issues.index')
+            ->can('viewAny', StockDocument::class);
+
+        Route::livewire('/issues/create', 'pages::issues.form')
+            ->name('issues.create')
+            ->can('create', StockDocument::class);
+
+        Route::livewire('/issues/{issueId}/edit', 'pages::issues.form')
+            ->name('issues.edit')
+            ->whereNumber('issueId')
+            ->can('viewAny', StockDocument::class);
+
+        Route::livewire('/issues/{issueId}', 'pages::issues.show')
+            ->name('issues.show')
+            ->whereNumber('issueId')
+            ->can('viewAny', StockDocument::class);
+
         Route::livewire('/inventory', 'pages::inventory.index')
             ->name('inventory.index')
             ->can('viewAny', Warehouse::class);
